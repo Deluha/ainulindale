@@ -189,14 +189,14 @@ Step 1.1 rebuilds this, so we know the engine behaves like the thing we tested. 
 ### The choir
 
 - A part's singers stand at every place you get by reordering three numbers and changing their signs, scaled to length 1. `(1, 0, 0)` gives 6 singers, `(1, 1, 1)` gives 8, `(1, 1, 0)` gives 12 and `(1, 2, 0.35)` gives 48.
-- A part's movement is the sum over its singers, divided by the square root of their number, times its loudness. Each part has loudness 1. The lone voice is one singer with loudness 2.
+- For each overtone, a part's movement is the sum over its singers, divided by the square root of their number, times the loudness of that overtone. Each part has loudness 1. The lone voice is one singer with loudness 2.
 
 ### A random song
 
 - Six moments, each with one chord and one lone note.
 - Scale steps: 0, 249, 351, 442, 600, 793, 951, 1085, 1393. (1084 would be more exact than 1085, but this is what we ran.)
-- For each chord, pick a root: half of a random scale step. The four notes are `root + 1551·o + a random scale step`, for o = 0, 1, 1 and 2. Sort them. The lowest goes to the part with 6 singers, then 8, 12 and 48.
-- The lone voice starts at a random place. Before every moment, the first included, add three normally distributed numbers with a spread of 0.75 to its coordinates and scale back to length 1.
+- For each chord, pick a root: half of a random scale step. The four notes are `root + 1551·o + a random scale step`, for o = 0, 1, 1 and 2, with a new step for each note. The middle two can be the same. Sort them. The lowest goes to the part with 6 singers, then 8, 12 and 48.
+- The lone voice starts at a random place. Before every moment, the first included, add a normally distributed number with a standard deviation of 0.75 to each of its three coordinates and scale back to length 1.
 - Its note is random, evenly spread from 1300 to 4200 cents. "Low" notes are spread from 1300 to 2300 instead, and "high" notes from 3200 to 4200. The "harshest" note is the one that is harshest together with that chord, from 1300 to 4200 in steps of 20.
 
 ### Harshness
@@ -206,25 +206,25 @@ Step 1.1 rebuilds this, so we know the engine behaves like the thing we tested. 
 
 ### The answer and the echo
 
-- Each part may move by −400 to +400 cents in steps of 25. Choose the combination that is least harsh together with the lone note. The parts must stay in order and at least 120 cents apart, and at least 60 cents from the lone note. If the best isn't better than the original chord, the choir stays put.
+- Each part may move by −400 to +400 cents in steps of 25. Choose the combination that is least harsh together with the lone note. The parts must stay in order and at least 120 cents apart, and at least 60 cents from the lone note. If the best isn't better than the original chord, the choir stays put, even where the original breaks these spacing rules.
 - The next moment starts from its own chord, not from the answer.
-- Echo: the parts with 8, 12 and 48 singers also sing the lone note at loudness 1.4, and the note 951 cents below it at loudness 1.0. Weight each singer by `e^(2.2·(cos a − 1))`, where `a` is the angle to the lone voice, and scale a part's weights so that their squares add up to its number of singers. The echo doesn't count towards harshness.
+- Echo: the parts with 8, 12 and 48 singers each also sing the lone note at loudness 1.4, and the note 951 cents below it at loudness 1.0. Weight each singer by `e^(2.2·(cos a − 1))`, where `a` is the angle to the lone voice, and scale a part's weights so that their squares add up to its number of singers. The echo doesn't count towards harshness.
 
 ### The land
 
 - Each moment has two halves. *Landed* is the choir and the lone voice. *Answered* is the moved choir, the lone voice and the echo.
-- Movement at a place, `E`: go through the overtones in order. Each one not yet used forms a group with all unused ones within 0.6 Hz of it. Add up each group as complex numbers, then sum the squared sizes of the groups.
+- Movement at a place, `E`: go through the overtones voice by voice: the choir's parts, the lone voice, then the echo. Each overtone not yet used forms a group with all unused ones within 0.6 Hz of it. Add up each group as complex numbers, then sum the squared sizes of the groups.
 - Stillness of a half: `−ln(E / (average of E over all places) + 0.15)`.
 - The height of a place is the sum of its stillness over all halves, shifted and scaled so that all places together average 0 with a standard deviation of 1.
-- The sea covers the lowest 65% of places. Heights are measured from sea level.
+- The sea covers the lowest 65% of places, so sea level is the 65% quantile. Heights are measured from there, and the sea floor has negative ones.
 - "Choir alone" is the unmoved choir only. "Unanswered" uses the landed halves only.
 
 ### Measures
 
-- **Symmetry:** the correlation between the heights and the heights after a quarter turn about the z axis, using the nearest place.
-- **Largest river system:** link each place to its six nearest. Start from all sea places that touch land, counted at sea level. Repeatedly take the lowest place reached so far and reach its unvisited neighbours. A neighbour lower than the place it was reached from counts as level with it. Each land place drains to the place it was reached from. The result is the largest upstream area as a share of the sphere, times 510, in million km².
+- **Symmetry:** the correlation between all heights, sea floor included, and the same heights after a quarter turn about the z axis. Use the nearest place.
+- **Largest river system:** the neighbours of a place are the six places nearest to it. Start from all sea places that touch land, counted at sea level. Repeatedly take the lowest place reached so far and reach its unvisited neighbours. A neighbour lower than the place it was reached from counts as level with it. Each land place drains to the place it was reached from. The result is the largest area upstream of any one land place, itself included, as a share of the sphere, times 510, in million km².
 - **Highest peak:** 1.3 times the greatest height, read as kilometres. The 1.3 is arbitrary.
-- **Largest landmass:** the biggest connected piece of land, as a share of all land.
+- **Largest landmass:** the biggest piece of land connected through those neighbours, as a share of all land.
 - **Wrongness removed:** `(landed − answered) / (landed − best)`, in harshness. "Best" is the least harsh note available against the original chord, from the same steps of 20 cents. Leave out moments where landed is within 5% of best.
 
 ### Results
@@ -239,6 +239,8 @@ Medians over 48 random songs:
 | Low note, answered | 0.34 | 3.31 | 2.5 | 74% | | |
 | High note, answered | 0.74 | 1.85 | 2.3 | 27% | | |
 | Harshest note, answered | | | | | 81% | 55% |
+
+We also had a second version written from this text alone, by a second agent that never saw the first one's code. On 600 other songs it came out close to this table and met all four targets.
 
 ### Targets
 
