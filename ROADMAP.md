@@ -33,7 +33,9 @@ Each of these is cheap to do from the start and expensive to add later.
 | Store only the song, never the land | A song is about a kilobyte, so links, phones and accounts can all carry it |
 | Keep browser code out of the engine | The apps run the same engine directly, and so might a server |
 | Write the engine's version into every song | A saved world must look the same years later |
-| Take a song's identity from its contents | Merging two devices can never cause a conflict |
+| Take a song's identity from its contents | Merging two devices just means adding up their songs |
+| Let a song hold more than one lone voice | The shared world, layers and singing together all need it |
+| Let each note shape the land on its own, whatever came before it | One note can be edited, and voices can join in any order, without disturbing the rest |
 | Send all sound through one small interface | The apps replace the browser's sound with the phone's own |
 | Design for touch and small screens first | The apps can reuse every screen |
 | Load nothing from other sites | It works offline, and the stores' privacy forms stay simple |
@@ -45,16 +47,16 @@ Each of these is cheap to do from the start and expensive to add later.
 
 The smallest version in which your voice, the choir's answer and the land all work together. It tells us whether the idea moves people.
 
-- [ ] **1.1 The land.** Set up the project, its tests and automatic checks. Build the song format, the choir and the land rule, and a command that turns a song file into a picture.\
-  *Done when* the symmetry, largest river system and highest peak for "choir alone" and "random note, unanswered" come within 25% of the design document's table, target 1 is met, and one song gives identical bytes on Linux and in a browser.
-- [ ] **1.2 The answer.** The choir checks every chord within reach, moves, and echoes your note. The land records both halves of each beat.\
-  *Done when* all four targets in the design document are met, and 10,000 random performances never change or lose a sung note.
+- [ ] **1.1 The land.** Set up the project, its tests and automatic checks. Build the song format, the choir that turns to face you, and the land rule. Add a command that turns a song file into a picture.\
+  *Done when* the numbers for "choir alone" and "random note, unanswered" come within 3% of the design document's [table](docs/DESIGN.md#results), and one song gives identical bytes on Linux and in a browser.
+- [ ] **1.2 The answer.** The choir checks every chord within reach, moves, and echoes your note. The land records both the landing and the answer.\
+  *Done when* the rest of that table comes within 3% too, and 10,000 random performances never change or lose a sung note.
 - [ ] **1.3 The sound.** Build the voices, write a theme, and add a command that turns a song into an audio file. Make three different choirs, one of them with ordinary tuning. Make a file of each singing alone, and of each answering a lone voice.\
   **Owner:** listen on headphones and pick one, or none.\
-  *Done when* one is picked. **If none is beautiful, stop and rework the sound.** Nothing after this can make up for it.
+  *Done when* one is picked and meets the design document's [targets](docs/DESIGN.md#targets). **If none is beautiful, stop and rework the sound.** Nothing after this can make up for it.
 - [ ] **1.4 The instrument, plainly drawn.** One page with the globe, the theme and your voice. Touch to choose where you sing from and slide to bend the pitch. The land grows as you sing.\
-  *Done when* a whole song can be sung by touch on a 360-pixel-wide screen and with only a keyboard, the land keeps up with every beat without breaking the sound, and replaying a performance gives the same land.
-- [ ] **1.5 In front of people.** Publish it with GitHub Pages. Measure speed and sound delay on a real Android phone and an iPhone, then settle the size of the land's grid for good.\
+  *Done when* a whole song can be sung by touch on a 360-pixel-wide screen and with only a keyboard, the land keeps up with every half-beat without breaking the sound, and replaying a performance gives the same land.
+- [ ] **1.5 In front of people.** Publish it with GitHub Pages, under a plain working title. Measure speed and sound delay on a real Android phone and an iPhone. Then settle the size of the land's grid for good, and run the targets again.\
   **Owner:** turn on GitHub Pages in the repository's settings, run the checks on the phones, then watch five people who don't know the project try it, without helping them.
 
 **Stop and decide here.** Carry on only if at least three of the five start a second song without being asked, can say in their own words that the choir changed because of them, and like how it sounds. If not, rework the sound, the timing of the answer or the controls, and test again.
@@ -67,11 +69,11 @@ The smallest version in which your voice, the choir's answer and the land all wo
   *Done when* the **owner** approves it on their own phone and computer.
 - [ ] **2.3 Your real voice.** Sing through the microphone. Pitch is found on the device, and nothing is recorded or sent. Suggest headphones, so the choir isn't heard as you. iPhones [turn playback down](https://bugs.webkit.org/show_bug.cgi?id=218012) while the microphone is open, so test that early.\
   *Done when* synthetic test voices are followed to within 30 cents, the **owner** has sung a whole song with it on a phone, and a phone that can't do it well says so.
-- [ ] **2.4 Saving and sharing.** Songs are kept in the browser. A link carries a whole song, and longer songs can travel as a file.\
-  *Done when* a link opens the same land on a phone and a computer, and a song of 100 notes fits in 1,500 characters.
+- [ ] **2.4 Saving and sharing.** Songs are kept in the browser, and any song can be saved as a file, because Safari can [delete a site's data](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/) after seven days of browsing without a visit. A link carries a whole song.\
+  **Owner:** settle the name and the web address first, because links and saved songs depend on them. Check the Tolkien Estate's rules on names.\
+  *Done when* a link opens the same land on a phone and a computer, and a song of 100 plain notes fits in 1,500 characters.
 - [ ] **2.5 Public preview, version 0.1.** A README with a short recording and a credit to the inspiration, and feedback through GitHub issues. Say plainly that links may change before 1.0.\
-  **Owner:** settle the name and the web address, and check the Tolkien Estate's rules on names.\
-  *Done when* it is public at its permanent address.
+  *Done when* the **owner** has approved it and it is public at its permanent address.
 
 ### Milestone 3: rain, rivers and time
 
@@ -80,7 +82,7 @@ The smallest version in which your voice, the choir's answer and the land all wo
 - [ ] **3.2 Ages pass.** Erosion, ice and plants. One slider runs through the song and on through the ages.\
   *Done when* erosion moves ground without creating or losing any, and the slider is smooth on a phone.
 - [ ] **3.3 The echo in the water.** Come close to a river or a coast and hear the phrase that carved it.
-- [ ] **3.4 Are flawed worlds richer?** Repeat the climate test with the real rain and rivers, on at least 64 songs. Publish the answer, whichever way it goes.
+- [ ] **3.4 Are flawed worlds richer?** Repeat the design document's count of climates with the real rain and rivers, on at least 64 songs. Publish the answer, whichever way it goes.
 
 ### Milestone 4: people
 
@@ -91,9 +93,9 @@ The smallest version in which your voice, the choir's answer and the land all wo
 
 ### Milestone 5: the shared world
 
-- [ ] **5.1 A voice by pull request.** The repository holds one great song. Each contributor adds one small file with a short phrase and a place. Automatic checks sing the world again and show it before and after. They read the new file as data only, and run without write access or secrets.\
+- [ ] **5.1 A voice by pull request.** The repository holds one great song. Each contributor adds one small file: a short phrase, a place, and where in the theme it begins. The phrases are sung one after another. Automatic checks sing the world again and show it before and after. They read the new file as data only, and run without write access or secrets.\
   *Done when* a clashing voice passes, and a broken or hostile file fails with a message its author can act on.
-- [ ] **5.2 The shared world's page.** Explore it on the site, and touch a mountain to see whose voices raised it. Add a guide for contributors.
+- [ ] **5.2 The shared world's page.** Explore it on the site, and touch a mountain to see whose voices raised it. The site's build works out this land in advance, because a song with many voices is long. Add a guide for contributors.
 
 ### Milestone 6: version 1.0
 
@@ -110,38 +112,39 @@ Android comes first. It can be built on Linux, and Google charges [US$25 once](h
 
 ### Milestone 7: Android
 
-- [ ] **7.1 Installable website.** It works offline from a home-screen icon. This rehearses the apps, and it helps protect saved songs on iPhones, where Safari can [delete a site's data](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/) after seven days of browsing without a visit.
+- [ ] **7.1 Installable website.** It works offline from a home-screen icon. This rehearses the apps, and it helps protect saved songs on iPhones.
 - [ ] **7.2 Choose the shell.** Build the same tiny app with [Tauri](https://v2.tauri.app/) and with [Capacitor](https://capacitorjs.com/): one of our screens, and one note played by our engine through the phone's own audio. Measure the website on the same phone too, in case browsers have improved since that report. Tauri is written in Rust, like our engine, but its phone support is younger. Capacitor 9 needs Node 24, and cloud sessions had Node 22 when this was planned.\
   *Done when* the choice and its measurements are in the log, and touch to sound takes under 100 milliseconds on a mid-range phone.
-- [ ] **7.3 The Android app.** Everything from Phase 1 with the phone's own sound and microphone. Clashes can be felt as vibration. Links open in the app, sharing uses the phone's own menu, and songs can be brought over from the browser.\
+- [ ] **7.3 The Android app.** Everything from Phase 1 with the phone's own sound and microphone. Clashes can be felt as vibration. Links open in the app, sharing uses the phone's own menu, and songs can be brought over from the browser. As on the website, each song opens with the engine that made it. A song from a newer engine asks for an update.\
+  **Owner:** add the signing key to the repository's secrets.\
   *Done when* a signed test version is built automatically, and the test songs give the same land on a real phone as on the website.
 - [ ] **7.4 Inside the choir.** Hold the phone up and turn around: the singers stand all around you, and on headphones each voice comes from its own place.
 - [ ] **7.5 Google's test period.** New personal accounts must first run a test with [at least 12 testers for 14 days in a row](https://support.google.com/googleplay/android-developer/answer/14151465). **Owner:** open the account early, and recruit testers from the preview's visitors.
-- [ ] **7.6 Android release.** Store page, age rating and privacy form. The app collects nothing at this point.
+- [ ] **7.6 Android release.** Store page, age rating and privacy form. The app collects nothing at this point. **Owner:** settle the price and approve the release.
 
 ### Milestone 8: iOS
 
 - [ ] **8.1 The iOS app.** Built on GitHub's Macs and tested through TestFlight. The choir must keep its full volume while the microphone is open. [Apple's rules](https://developer.apple.com/app-store/review/guidelines/) ask for a minimum of functionality, so 7.3 and 7.4 need to work well here too. **Owner:** an Apple developer account, and an iPhone to test on.
 - [ ] **8.2 iOS release.**\
-  *Done when* the app is in the store, and one version number releases the website and both apps together.
+  *Done when* the **owner** has approved it, the app is in the store, and one version number and one checklist cover the website and both apps.
 
 ## Phase 3: the web tool
 
-The website grows into a place to keep, shape and share your work. Everything from Phase 1 keeps working without an account. The server stores songs, not worlds: the land is still made on the visitor's own device.
+The website grows into a place to keep, shape and share your work. Everything from Phase 1 keeps working without an account. The server stores songs, not worlds: the land is still made on the visitor's own device, except for preview pictures. Any step that stores something new about people updates the privacy policy first, and the **owner** approves it.
 
 ### Milestone 9: accounts and your library
 
-- [ ] **9.1 Choose the service.** A decision session with no code. We need sign-in without passwords, easy export and deletion, a way for contributors to run it on their own computer, and a low bill at small scale. Compare at least Supabase and Cloudflare. Write the choice and its monthly cost in the log.
+- [ ] **9.1 Choose the service.** A decision session with no code. We need sign-in without passwords, easy export and deletion, a server that can run our engine to draw preview pictures, a way for contributors to run it all on their own computer, and a low bill at small scale. Compare at least Supabase and Cloudflare. Check Apple's rules on login services before choosing how people sign in. **Owner:** choose the service and the monthly budget.
 - [ ] **9.2 Sign-in.** Always optional. Store only an email address, a display name and the songs.\
   **Owner:** approve the privacy policy.\
   *Done when* someone can sign in, download everything we hold about them, and delete the account.
-- [ ] **9.3 Your library.** Your songs, worlds and kept histories on every device, with names, search and earlier versions. The first sign-in brings in the songs already on that device.\
-  *Done when* two devices used offline both end up with every song from both.
-- [ ] **9.4 Accounts in the apps.** Apple requires that an account can be [deleted inside the app](https://developer.apple.com/support/offering-account-deletion-in-your-app). Check its rules on login services before adding sign-in through Google or anyone else. Update the privacy forms in both stores, because the apps now hold personal data.
+- [ ] **9.3 Your library.** Your songs, worlds and kept histories on every device, with names, search and earlier versions. The first sign-in brings in the songs already on that device. If two devices disagree on a name or a deletion, the latest change wins.\
+  *Done when* two devices used offline both end up with every song from both, and a deleted song stays deleted.
+- [ ] **9.4 Accounts in the apps.** Apple requires that an account can be [deleted inside the app](https://developer.apple.com/support/offering-account-deletion-in-your-app). Update the privacy forms in both stores, because the apps now hold personal data.
 
 ### Milestone 10: the studio
 
-- [ ] **10.1 The editor.** A timeline under the globe. Move, shorten, add or delete your own notes and undo any of it, while the choir answers again and the land reshapes. We never change your notes, but you can.\
+- [ ] **10.1 The editor.** A timeline under the globe. Move, shorten, add or delete your own notes and undo any of it, while the choir answers again and the land reshapes. We never change your notes, but you can. An edited song keeps its engine unless you choose to move it to the newest.\
   *Done when* any saved song can be opened, changed and saved as a new version without losing the old one.
 - [ ] **10.2 Layers and themes.** Sing over your own take, and choose between several themes and choirs.
 - [ ] **10.3 Take it with you.** Export the music as audio, the world as a picture or short video, and the land as a height map and a 3D model.\
@@ -168,9 +171,9 @@ The website grows into a place to keep, shape and share your work. Everything fr
 | Decision | Needed by | Suggestion |
 |---|---|---|
 | Which choir sounds best, if any | 1.3 | Only your ears can answer this |
-| The public name | 2.5 | "Antiphon", a sung reply from a choir. One search found no app with that name, but check the stores and trademarks. "Ainulindalë" is Tolkien's own title, which is risky in an app store |
-| The repository's name | 2.5 | Keep it, unless the Tolkien Estate's rules on names say otherwise |
-| Web address | 2.5 | Buy a domain. Links and saved songs depend on it, and it lets us change hosting later |
+| The public name | 2.4 | "Antiphon", a sung reply from a choir. One search found no app with that name, but check the stores and trademarks. "Ainulindalë" is Tolkien's own title, which is risky in an app store |
+| The repository's name | 2.4 | Keep it, unless the Tolkien Estate's rules on names say otherwise |
+| Web address | 2.4 | Buy a domain. Links and saved songs depend on it, and it lets us change hosting later |
 | Price of the apps | 7.6 | Free, without ads |
 | Service and monthly budget | 9.1 | Decide in that session. Until then the only costs are the domain and the store fees |
 | What counts as progress | 11.3 | How your songs grew, and firsts. No points, streaks or rankings |
@@ -199,7 +202,9 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-23 | Three phases: browser, phone apps, web tool with accounts | The owner's plan. Each phase is useful without the next |
 | 2026-12-23 | The engine in Rust, the screens in TypeScript | The same song must give the same land everywhere, and the apps need the engine to run outside a browser |
 | 2026-12-23 | The choir checks every chord within reach | Two simpler methods failed in testing |
-| 2026-12-23 | The choir may move up to four semitones | Three removed about 69% of the wrongness of the harshest notes, and four about 81% |
-| 2026-12-23 | One rule makes the land: it gathers where the sphere is still | A second rule, uplift where voices clash, lowered the mountains and added nothing |
+| 2026-12-23 | The choir may move up to four semitones | Three removed about 68% of the wrongness of the harshest notes, and four about 81% |
+| 2026-12-23 | One rule makes the land: it gathers where the sphere is still | A second rule, uplift where voices clash, was meant to raise mountains and lowered them instead |
+| 2026-12-23 | The choir always turns to face you | With a choir that stood still, the crystal came back by the end of a whole song. Adding up turns from note to note worked too, but then editing one note would change everything after it |
+| 2026-12-23 | After the theme, only your notes shape the land | When the choir's own pattern kept adding up during pauses, someone who sang only half the time got the crystal back |
 | 2026-12-23 | The apps play sound through the phone, not the web page | Reported delays in Android browsers are too long for an instrument |
 | 2026-12-23 | Never store recordings | Privacy, and less to moderate |

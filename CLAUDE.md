@@ -2,7 +2,7 @@
 
 The plan is in `ROADMAP.md`. How it works, and what has been tested, is in `docs/DESIGN.md`. Nothing is built yet.
 
-- Do one roadmap step at a time, starting with the first unticked one. Tick it only when its "Done when" is true.
+- Do one roadmap step at a time, starting with the first unticked one. "Working from this file" in the roadmap says when a step may be ticked.
 - Steps marked **Owner** need the project owner. Don't pass a "Stop and decide" without their go-ahead.
 - When a result differs from `docs/DESIGN.md`, correct the document in the same change. Add decisions to the log in `ROADMAP.md`.
 
