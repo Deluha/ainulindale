@@ -186,7 +186,26 @@ fn every_note_shapes_the_land_whatever_its_pitch_and_place() {
             };
             land.add_note(&globe, &choir, &theme, &sung);
             assert_ne!(land, before);
-            assert!(land.heights().above_sea.iter().all(|h| h.is_finite()));
+            assert!(land.heights(0.65).above_sea.iter().all(|h| h.is_finite()));
+        }
+    }
+}
+
+#[test]
+fn a_sea_opens_where_you_sing_however_high() {
+    let globe = Globe::new(4);
+    let theme = Theme::by_number(1).unwrap();
+    let place = note().place();
+    for choir in 0..3 {
+        let choir = Choir::by_number(choir).unwrap();
+        for pitch in (0..=9600).step_by(400) {
+            let mut land = Land::new(&globe);
+            land.add_note(&globe, &choir, &theme, &Note { pitch, ..note() });
+            let heights = land.heights(choir.sphere.sea).above_sea;
+            let here = heights[globe.nearest(place, 0)];
+            let lower = heights.iter().filter(|&&h| h < here).count();
+            let share = lower as f64 / heights.len() as f64;
+            assert!(share < 0.2, "{pitch}: {share} of the globe is lower");
         }
     }
 }
@@ -225,7 +244,7 @@ fn heights_are_scaled_and_measured_from_the_sea() {
     let (globe, choir, theme) = setting();
     let mut land = Land::new(&globe);
     land.add_theme(&globe, &choir, &theme);
-    let heights = land.heights();
+    let heights = land.heights(0.65);
     let count = globe.places.len() as f64;
     let h: Vec<f64> = heights
         .above_sea
@@ -240,7 +259,7 @@ fn heights_are_scaled_and_measured_from_the_sea() {
 
 #[test]
 fn an_empty_land_is_flat() {
-    let heights = Land::new(&Globe::new(1)).heights();
+    let heights = Land::new(&Globe::new(1)).heights(0.65);
     assert!(heights.above_sea.iter().all(|&h| h == 0.0));
 }
 

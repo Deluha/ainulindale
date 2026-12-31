@@ -186,7 +186,7 @@ impl TestSong {
             accompanying: Vec::new(),
         };
         land.add_theme(globe, choir, &theme);
-        land.heights()
+        land.heights(choir.sphere.sea)
     }
 
     /// Every lone note, with the chord it meets.
@@ -202,7 +202,7 @@ impl TestSong {
         for note in self.whole_notes() {
             land.add_note(globe, choir, &theme, &note);
         }
-        land.heights()
+        land.heights(choir.sphere.sea)
     }
 
     pub fn places(&self) -> Vec<Vector> {
@@ -246,7 +246,7 @@ pub fn lands<const N: usize>(
             }
         }
     }
-    lands.map(|land| land.heights())
+    lands.map(|land| land.heights(choir.sphere.sea))
 }
 
 /// How far the choir can take the wrongness out of a note: 0 if it stays as harsh as it
@@ -420,11 +420,9 @@ impl Findings {
     }
 }
 
-/// Tries one of [`crate::recording::CHOIRS`] on the first songs.
-pub fn try_choir((_, choir, theme): (&str, u32, u32), over: Over, count: usize) -> Findings {
+/// Tries a choir on the first songs. The theme is one written for its voices.
+pub fn try_choir(choir: &Choir, theme: &Theme, over: Over, count: usize) -> Findings {
     let globe = Globe::new(Globe::LIVE_DIVISIONS);
-    let choir = Choir::by_number(choir).expect("the choir exists");
-    let theme = Theme::by_number(theme).expect("the theme exists");
     // Ordinary voices are the ones whose overtones are whole numbers.
     let ordinary = choir.overtones[1].ratio == 2.0;
     let scale = if ordinary { &ORDINARY } else { &SPHERE };
@@ -444,14 +442,14 @@ pub fn try_choir((_, choir, theme): (&str, u32, u32), over: Over, count: usize) 
         let [random, low, high] = [0, 1, 2].map(|kind: usize| &songs[kind][i]);
         let sung = lands(
             &globe,
-            &choir,
+            choir,
             [random, low, high].map(|song| (song, Reply::Answered)),
         );
         let places = random.places();
         let [random_land, low, high] = sung.map(|land| Measures::of(&globe, &land, &places));
-        let alone = Measures::of(&globe, &random.choir_alone(&globe, &choir), &[]);
+        let alone = Measures::of(&globe, &random.choir_alone(&globe, choir), &[]);
         [alone, random_land, low, high]
     });
-    let [[random], [harshest]] = wrongness_in(&choir, &songs[0], [16]);
+    let [[random], [harshest]] = wrongness_in(choir, &songs[0], [16]);
     Findings::new(&rows, [random, harshest])
 }

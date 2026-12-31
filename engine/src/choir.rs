@@ -25,6 +25,16 @@ pub struct Overtone {
     pub loudness: f64,
 }
 
+/// The sphere a choir sings to. It shapes the land and isn't heard.
+#[derive(Clone, Copy, Debug)]
+pub struct Sphere {
+    /// How fine its patterns are. At 2, a note draws what a note twice as high would
+    /// draw at 1.
+    pub fineness: f64,
+    /// The sea covers this share of it.
+    pub sea: f64,
+}
+
 pub struct Choir {
     /// Every part stands at all the places you get by reordering three numbers and
     /// changing their signs. A singer therefore always stands opposite another of the
@@ -33,6 +43,7 @@ pub struct Choir {
     pub overtones: [Overtone; OVERTONES],
     /// How far below the lone note the choir sings its second echo, in cents.
     pub echo_below: f64,
+    pub sphere: Sphere,
     /// How it sings, as far as only the ear can tell.
     pub manner: Manner,
 }
@@ -51,21 +62,40 @@ impl Choir {
     /// The choir of the reference test in `docs/DESIGN.md`, with 6, 8, 12 and 48 singers.
     /// Its voices ring like bells, with the overtones of a sphere.
     pub fn reference() -> Choir {
-        Choir::new(sphere_overtone, 0.72, 951.0, Manner::BELLS)
+        let sphere = Sphere {
+            fineness: 1.0,
+            sea: 0.65,
+        };
+        Choir::new(sphere_overtone, 0.72, 951.0, sphere, Manner::BELLS)
     }
 
-    /// The same overtones, but the higher ones are much softer.
+    /// The same overtones, but the higher ones are much softer. Its world is one of islands.
     pub fn glass() -> Choir {
-        Choir::new(sphere_overtone, 0.5, 951.0, Manner::GLASS)
+        let sphere = Sphere {
+            fineness: 1.6,
+            sea: 0.75,
+        };
+        Choir::new(sphere_overtone, 0.5, 951.0, sphere, Manner::GLASS)
     }
 
-    /// The overtones of human voices, for ordinary scales.
+    /// The overtones of human voices, for ordinary scales. Its world is one of broad
+    /// continents.
     pub fn ordinary() -> Choir {
-        Choir::new(|k| k, 0.72, 1200.0, Manner::VOICES)
+        let sphere = Sphere {
+            fineness: 0.6,
+            sea: 0.55,
+        };
+        Choir::new(|k| k, 0.72, 1200.0, sphere, Manner::VOICES)
     }
 
     /// Each overtone has `fade` times the loudness of the one below.
-    fn new(ratio: fn(f64) -> f64, fade: f64, echo_below: f64, manner: Manner) -> Choir {
+    fn new(
+        ratio: fn(f64) -> f64,
+        fade: f64,
+        echo_below: f64,
+        sphere: Sphere,
+        manner: Manner,
+    ) -> Choir {
         let mut loudness = 1.0;
         Choir {
             parts: [
@@ -83,6 +113,7 @@ impl Choir {
                 overtone
             }),
             echo_below,
+            sphere,
             manner,
         }
     }

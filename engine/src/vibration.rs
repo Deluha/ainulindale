@@ -50,6 +50,7 @@ impl Shapes {
 /// and doesn't depend on pitch, so one stance serves every note from the same place.
 pub struct Stance {
     overtones: [Overtone; OVERTONES],
+    fineness: f64,
     places: usize,
     /// Opposite singers of a part cancel each other's odd patterns when they are equally
     /// loud, so a part has only the even ones.
@@ -143,6 +144,7 @@ impl Stance {
         });
         Stance {
             overtones: choir.overtones,
+            fineness: choir.sphere.fineness,
             places: globe.places.len(),
             parts,
             echo,
@@ -180,15 +182,19 @@ impl Stance {
         to_stillness(self.movement(&group(soundings)))
     }
 
-    /// Adds the overtones of one voice, leaving out those too high to move the land.
+    /// Adds the overtones of one voice, leaving out those too high to move the land. The
+    /// lowest is always felt: if it is too high, it moves the finest pattern. So a sea
+    /// opens where you sing, however high.
     fn sound(&self, soundings: &mut Vec<Sounding>, voice: &Voice) {
-        for overtone in &self.overtones {
+        let highest = natural_pitch(PATTERNS);
+        for (k, overtone) in self.overtones.iter().enumerate() {
             let g = frequency(voice.pitch) * overtone.ratio;
-            if g < natural_pitch(PATTERNS) {
+            let felt = self.fineness * g;
+            if k == 0 || felt < highest {
                 soundings.push(Sounding {
                     hertz: BASE_HERTZ * g,
                     singers: voice.singers,
-                    response: response(g, voice.loudness * overtone.loudness),
+                    response: response(felt.min(highest), voice.loudness * overtone.loudness),
                 });
             }
         }
