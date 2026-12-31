@@ -56,8 +56,8 @@ test.afterEach(async ({ page }, { status, expectedStatus }) => {
 });
 
 /** Opens the page, and waits until there is a globe to sing to. */
-async function open(page: Page): Promise<void> {
-  await page.goto("/");
+async function open(page: Page, search = ""): Promise<void> {
+  await page.goto(`./${search}`);
   await page.waitForFunction(() => view["places"].length > 0);
 }
 
@@ -78,7 +78,8 @@ async function ending(page: Page): Promise<{ song: number[]; heights: number[] }
 /** The land that a fresh engine makes from a song, all at once. */
 async function landOf(page: Page, song: number[]): Promise<number[]> {
   return page.evaluate(async (song) => {
-    const program = await (await fetch("engine.wasm")).arrayBuffer();
+    const { src } = document.querySelector("script")!;
+    const program = await (await fetch(new URL("engine.wasm", src))).arrayBuffer();
     const { instance } = await WebAssembly.instantiate(program);
     const doors = instance.exports as {
       memory: WebAssembly.Memory;
@@ -290,6 +291,57 @@ test("a song goes on after an interruption, and the globe turns while it closes"
   expect(turned).toBeGreaterThan(30);
   expect(turned).toBeLessThan(330);
   await ending(page);
+});
+
+test("the page measures itself when asked, and never gets in the way", async ({ page }) => {
+  await open(page);
+  await expect(page.locator("#measures")).toHaveCount(0);
+
+  await page.setViewportSize(PHONE);
+  await open(page, "?measure");
+  const measured = (name: string) => page.locator(`#measures dt:text-is("${name}") + dd`);
+  await expect(measured("Same land")).toHaveText(/^yes, made in \d+\.\d s$/, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Touch to begin" }).click();
+  await page.waitForTimeout(1000);
+  // Right on the numbers.
+  const { x, y, width } = (await page.locator("#measures").boundingBox())!;
+  expect(x + width).toBeLessThanOrEqual(PHONE.width);
+  await page.mouse.move(x + width / 2, y + 5);
+  await page.mouse.down();
+  await page.waitForTimeout(700);
+  await page.mouse.up();
+  await expect(measured("Touch to sound")).toHaveText(/^\d+ ms: \d+ ms here, \d+ ms after$/);
+  // From the touch itself, even if the page is too busy to see it at once.
+  const [note] = await page.evaluate(() => {
+    const before = instrument.delays.length;
+    const place = { latitude: 0, longitude: 0 };
+    instrument.release(instrument.press(2700, 100, place, performance.now() - 200));
+    return new Promise<typeof instrument.delays>((done) => {
+      setTimeout(() => done(instrument.delays.slice(before)), 500);
+    });
+  });
+  expect(note!.singer).toBeGreaterThanOrEqual(0.19);
+  await expect(measured("Answers")).toHaveText(/^(\d+) of \1$/);
+  await expect(measured("Land")).toHaveText(/^\d+ ms behind, at most \d+ ms$/);
+  await expect(measured("Drawing")).toHaveText(/^\d+ a second, at least \d+$/);
+  await expect(measured("Sound")).toHaveText(/^\d+% busy, at most [1-9]\d*%$/);
+  await expect(measured("Gaps")).toHaveText(/^\d+, at most \d+ ms late$/);
+  await expect(measured("Went wrong")).toHaveCount(0);
+});
+
+test("a page that didn't load whole says so", async ({ page }) => {
+  await page.route("**/engine.wasm", (route) => route.fulfill({ status: 404 }));
+  await page.goto("./?measure");
+  await expect(page.locator("#hint")).toContainText("Reload it to try again");
+  await expect(page.locator("#measures")).toContainText("engine.wasm");
+  await expect(page.locator("#begin")).toBeHidden();
+
+  // As when a new release has taken the old one's place.
+  await page.route(/main\.js|style\.css/, (route) => route.fulfill({ status: 404 }));
+  await page.goto("./");
+  await expect(page.locator("#hint")).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator("#hint")).toContainText("reload the page");
+  await expect(page.locator("#begin")).toBeHidden();
 });
 
 test("a song can be broken off and another begun", async ({ page }) => {

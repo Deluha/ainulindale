@@ -6,6 +6,11 @@ import type { FromSinger, Health, News, Thought, ToSinger } from "./messages.ts"
 
 /** The page hears how far the song is about every tenth of a second. */
 const BLOCKS_PER_PROGRESS = Math.round((0.1 * sampleRate) / BLOCK);
+const BLOCKS_PER_SECOND = Math.round(sampleRate / BLOCK);
+
+/** The share of the time there is, for some milliseconds of work on some blocks. */
+const share = (busy: number, blocks: number) => (busy * sampleRate) / (1000 * BLOCK * blocks);
+const unknown = (): Health => ({ load: 0, busiest: 0, behind: 0, gaps: 0, asked: 0, answered: 0 });
 
 class Singer extends AudioWorkletProcessor {
   private readonly engine: Engine;
@@ -19,13 +24,17 @@ class Singer extends AudioWorkletProcessor {
   private blocks = 0;
   /** The last beat before the close. */
   private beats = 0;
-  private health: Health = { load: 0, behind: 0, gaps: 0, asked: 0, answered: 0 };
+  private health = unknown();
   /** Milliseconds spent on the song so far. The clock is coarse, but it averages out. */
   private busy = 0;
+  /** The same, up to the start of this second. */
+  private busyBefore = 0;
   /** The least that the real clock was ever ahead of the song's, in milliseconds. */
   private ahead = Infinity;
   /** The engine's number for the note of each finger. */
   private readonly notes = new Map<number, number>();
+  /** The fingers whose notes begin with the next block. */
+  private pressed: number[] = [];
 
   constructor(options: AudioWorkletNodeOptions) {
     super();
@@ -59,7 +68,10 @@ class Singer extends AudioWorkletProcessor {
       case "press": {
         const { finger, pitch, loudness, latitude, longitude } = message;
         const note = doors.press(pitch, loudness, latitude, longitude);
-        if (note >= 0) notes.set(finger, note);
+        if (note >= 0) {
+          notes.set(finger, note);
+          this.pressed.push(finger);
+        }
         break;
       }
       case "bend": {
@@ -88,19 +100,27 @@ class Singer extends AudioWorkletProcessor {
     this.news = 0;
     this.blocks = 0;
     this.beats = 0;
-    this.health = { load: 0, behind: 0, gaps: 0, asked: 0, answered: 0 };
+    this.health = unknown();
     this.busy = 0;
+    this.busyBefore = 0;
     this.ahead = Infinity;
     this.phase = Phase.Opening;
     this.notes.clear();
+    this.pressed = [];
   }
 
   process(_: Float32Array[][], [output]: Float32Array[][]): boolean {
     if (!this.singing || !output) return true;
     const began = Date.now();
     this.listenForGaps(began);
+    for (const finger of this.pressed) this.tell({ kind: "pressed", run: this.run, finger, time: began });
+    if (this.pressed.length > 0) this.pressed = [];
     const goesOn = this.goOn(output);
     this.busy += Date.now() - began;
+    if (this.blocks % BLOCKS_PER_SECOND === 0) {
+      this.health.busiest = Math.max(this.health.busiest, share(this.busy - this.busyBefore, BLOCKS_PER_SECOND));
+      this.busyBefore = this.busy;
+    }
     if (!goesOn) this.singing = false;
     return true;
   }
@@ -134,7 +154,7 @@ class Singer extends AudioWorkletProcessor {
     const phase = doors.phase() as Phase;
     if (phase !== this.phase || this.blocks % BLOCKS_PER_PROGRESS === 0) {
       this.phase = phase;
-      this.health.load = this.blocks === 0 ? 0 : (this.busy * sampleRate) / (1000 * BLOCK * this.blocks);
+      this.health.load = this.blocks === 0 ? 0 : share(this.busy, this.blocks);
       this.tell({ kind: "progress", run: this.run, phase, tick: doors.tick(), health: this.health });
     }
     if (phase < Phase.Close) this.beats = doors.beats();

@@ -192,6 +192,7 @@ Ordinary triads, halved, turned out to be harsh for the sphere's voices. Widely 
 A starting point, for the owner to approve in step 2.2:
 
 - The globe is the only object on the screen. The first screen has no explanation, only an invitation to touch.
+- The working title is "Sing a world". It is only on the browser's tab, not on the page.
 - The first page, from step 1.4, is plain. It has the globe, a line of words, the choirs and a few buttons. It doesn't show the singers yet.
 - Singers are points of light around the sphere. The choir is pale gold, and the whole constellation turns to face you.
 - Your voice has one colour of its own, used for nothing else. The echo spreads that colour from singer to singer.
@@ -235,6 +236,10 @@ The land is always the land of the song so far, as if every note ended now. On e
 **Four threads.** The page draws. A second makes the sound, a third works out the choir's answers, and a fourth makes the land. None of them ever waits for another, so a slow land can't break the sound. In a cloud container, in Chromium, the land was never more than 0.2 seconds behind in the two whole songs that the tests sing, and the sound never more than 0.05.
 
 **Sound and land run separately** and talk by messages. Shared memory between them would need server settings that GitHub Pages doesn't offer.
+
+**Publishing.** Once a change to `main` has passed the checks, `.github/workflows/publish.yml` builds the page from it and puts it on GitHub Pages, at https://deluha.github.io/ainulindale/. That needs Pages to be turned on once, in the repository's settings. Browsers keep files from GitHub Pages for ten minutes. So everything but `index.html` lies in a folder named after its contents, and the files of two releases can't mix. The old folder is gone after a release. If a part doesn't load because of that, or for any other reason, the page asks to be reloaded.
+
+**Measuring on a phone.** With `?measure` at the end of its address, the page shows how well it keeps up. It also makes the land of test song 1, compares it with the stored fingerprint and says how long that took. [TESTING.md](TESTING.md) explains each line and says how to test on phones and with people. The numbers stay on the screen. Nothing is sent.
 
 **WebGL2, not WebGPU.** The browser in our cloud sessions runs WebGL2 as it is, and WebGPU only with special flags. Those sessions have no graphics card, so smoothness has to be judged on the owner's own devices.
 

@@ -2,7 +2,8 @@
 
 import { Phase } from "./engine.ts";
 import { Globe, type Mark, place } from "./globe.ts";
-import { Instrument } from "./instrument.ts";
+import { Instrument, Missing } from "./instrument.ts";
+import { Measures } from "./measures.ts";
 import type { Place } from "./messages.ts";
 
 /** Your first note, and as far as a slide goes, in cents above 55 Hz. */
@@ -42,6 +43,8 @@ const again = find<HTMLButtonElement>("#again");
 const another = find<HTMLButtonElement>("#another");
 
 let state: State = "start";
+/** Whether the page is broken only because a part of it didn't load. */
+let missing = false;
 let phase: Phase = Phase.Opening;
 let pitch = FIRST_PITCH;
 
@@ -77,7 +80,14 @@ let finishing = false;
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
-const globe = Globe.on(canvas);
+let cantDraw: unknown = new Error("no WebGL2");
+const globe = (() => {
+  try {
+    return Globe.on(canvas);
+  } catch (why) {
+    cantDraw = why;
+  }
+})();
 const instrument = new Instrument({
   globe: (places, triangles) => globe?.shape(places, triangles),
   land: (surface) => globe?.land(surface),
@@ -93,18 +103,27 @@ const instrument = new Instrument({
     if (used === "keys") again.focus();
   },
   broken: (why) => {
-    console.error(why);
     instrument.stop();
-    if (state !== "broken") become("broken");
+    fail(why);
   },
 });
-if (!globe) become("broken");
+/** For the tests on phones, which have no console. */
+const measures = new URLSearchParams(location.search).has("measure") ? new Measures(instrument) : undefined;
+if (!globe) fail(cantDraw);
 
 /** For the tests, and for looking behind the scenes. */
 Object.assign(globalThis, { instrument, view: globe });
 
 function canSing(): boolean {
   return state === "singing" && phase < Phase.Close;
+}
+
+function fail(why: unknown): void {
+  if (state === "broken") return;
+  console.error(why);
+  missing = why instanceof Missing;
+  measures?.wrong(why);
+  become("broken");
 }
 
 function become(next: State): void {
@@ -119,6 +138,7 @@ function become(next: State): void {
   finish.textContent = next === "again" ? "Stop" : "Finish";
   again.hidden = another.hidden = next !== "done";
   say();
+  measures?.song(next === "singing" || next === "again");
   void keepAwake(next === "singing" || next === "again");
 }
 
@@ -130,6 +150,7 @@ function say(): void {
 }
 
 function wordsNow(): string {
+  if (missing) return "A part of this page didn't load. Reload it to try again";
   if (state === "broken") return "This browser can't sing. Please try a newer one.";
   if (state !== "singing" && state !== "again") return "";
   if (instrument.interrupted && document.visibilityState === "visible") {
@@ -162,11 +183,7 @@ function reset(): void {
 }
 
 function sound(begun: Promise<void>): void {
-  begun.catch((why) => {
-    if (state === "broken") return;
-    console.error(why);
-    become("broken");
-  });
+  begun.catch(fail);
 }
 
 start.addEventListener("submit", (event) => {
@@ -213,10 +230,10 @@ finish.addEventListener("click", () => {
 
 // Singing.
 
-function press(at: Place): number {
+function press(at: Place, { timeStamp }: Event): number {
   hasSung = true;
   sungFrom.push(at);
-  const finger = instrument.press(pitch, LOUDNESS, at);
+  const finger = instrument.press(pitch, LOUDNESS, at, timeStamp);
   say();
   return finger;
 }
@@ -269,7 +286,7 @@ canvas.addEventListener("pointerdown", (event) => {
   const { clientX: x, clientY: y, pointerId } = event;
   const at = globe.placeAt(x, y);
   if (at && canSing()) {
-    touches.set(pointerId, { finger: press(at), place: at, startedAt: y, from: pitch, pitch });
+    touches.set(pointerId, { finger: press(at, event), place: at, startedAt: y, from: pitch, pitch });
   } else {
     turning.set(pointerId, { x, y });
   }
@@ -357,7 +374,7 @@ addEventListener("keydown", (event) => {
     keyMove(arrow);
   } else if (canSing() && !held && cursor) {
     const at = place(cursor.latitude, cursor.longitude);
-    held = { finger: press(at), place: at };
+    held = { finger: press(at, event), place: at };
   }
   say();
 });
@@ -424,5 +441,7 @@ function draw(now: number): void {
   globe.draw(marks);
 }
 
+say();
+start.hidden = state !== "start";
 document.body.dataset.state = state;
 requestAnimationFrame(draw);
