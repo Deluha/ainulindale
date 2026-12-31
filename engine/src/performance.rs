@@ -5,7 +5,7 @@ use alloc::vec::Vec;
 use crate::answer::{Singers, VOICE_LOUDNESS, Voice};
 use crate::choir::Choir;
 use crate::conductor::{Conductor, Line};
-use crate::moments::{Moment, moments};
+use crate::moments::landing_at;
 use crate::song::{HALF_BEAT, Note, Song, TICKS_PER_BEAT};
 use crate::sound::{BLOCK, Heard, Sound};
 use crate::theme::Theme;
@@ -26,17 +26,13 @@ pub struct Score {
     choir: Choir,
     theme: Theme,
     notes: Vec<Note>,
-    /// Every moment of every note, in the order they land.
-    landings: Vec<(usize, Moment)>,
     /// When the last chord begins.
     close: u32,
     conductor: Conductor,
     /// The tick that `sings` is about, once there is one.
     now: Option<u32>,
-    /// The next note to start and the next moment to land.
     next_note: usize,
-    next_landing: usize,
-    /// Notes in the air.
+    /// Notes in the air, in order.
     held: Vec<usize>,
 }
 
@@ -52,11 +48,6 @@ impl Score {
     /// The choir sings for at least this many beats before the close, even if nobody joins.
     /// The notes must be in order of their start, as they are in a song.
     pub fn new(choir: Choir, theme: Theme, notes: &[Note], beats: u32) -> Score {
-        let mut landings: Vec<(usize, Moment)> = Vec::new();
-        for (i, note) in notes.iter().enumerate() {
-            landings.extend(moments(note, &theme).into_iter().map(|moment| (i, moment)));
-        }
-        landings.sort_by_key(|&(note, moment)| (moment.start, note));
         // The last note gets its answer first, and the answer gets at least half a beat.
         let answered = match notes.iter().map(Note::end).max() {
             None => 0,
@@ -66,14 +57,12 @@ impl Score {
             choir,
             theme,
             notes: notes.to_vec(),
-            landings,
             close: answered
                 .next_multiple_of(TICKS_PER_BEAT)
                 .max(beats * TICKS_PER_BEAT),
-            conductor: Conductor::new(),
+            conductor: Conductor::default(),
             now: None,
             next_note: 0,
-            next_landing: 0,
             held: Vec::new(),
         }
     }
@@ -105,12 +94,11 @@ impl Score {
             self.held.push(self.next_note);
             self.next_note += 1;
         }
-        while let Some(&(note, moment)) = self.landings.get(self.next_landing) {
-            if moment.start > tick {
-                break;
+        // A long note can have very many moments, so they are found on the way.
+        for &i in &self.held {
+            if let Some((pitch, chord)) = landing_at(&notes[i], &self.theme, tick) {
+                conductor.land(i, pitch, chord);
             }
-            conductor.land(note, moment);
-            self.next_landing += 1;
         }
     }
 

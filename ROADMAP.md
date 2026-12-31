@@ -217,5 +217,5 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-31 | After the opening, the theme changes chord every two beats instead of every beat | When the choir moves in between, it moves because of you |
 | 2026-12-31 | You always hear the choir from the lone voice's spot among the singers | The choir always faces you, so the sound doesn't depend on where on the globe you sing |
 | 2026-12-31 | An answer that is due together with a new chord goes first, and the chord waits half a beat | Otherwise a note sung late in a beat would never be answered |
-| 2026-12-31 | The sphere's theme rests on stacked twelfths and octaves, halved, not on triads | Halved triads were about as harsh as random chords |
+| 2026-12-31 | The sphere's theme rests on stacked twelfths and octaves, halved, not on triads | Halved triads are harsh for its voices, and those stacks are the smoothest chords we found |
 | 2026-12-31 | The echo sounds half as loud as the land counts it | At full loudness it would cover the voice it answers |

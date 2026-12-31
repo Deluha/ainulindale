@@ -147,7 +147,7 @@ Nobody has listened to it yet. That is step 1.3 of the roadmap. This is what has
 
 **Two themes.** Theme 1 suits the sphere's overtones, and theme 2 ordinary ones. Theme 0 is the chords of test song 1, and is only for tests. Each has 5 beats of opening and 40 more, and starts from the chord it comes home to. They are written in note names in `engine/src/theme.rs`.
 
-Ordinary triads, halved, turned out to be harsh for the sphere's voices: about as harsh as the random chords of the test songs. The smoothest chords are stacks of √3 and √2, which are twelfths and octaves before halving. So theme 1 rests on such stacks and uses closer chords for tension. A search chose its notes from a sequence of bass notes and the shape of a melody, weighing harshness against how far the parts move. Theme 2 is an ordinary chorale in pure intervals.
+Ordinary triads, halved, turned out to be harsh for the sphere's voices. Widely spaced ones are about as harsh as the random chords of the test songs, and close ones far harsher. The smoothest chords are stacks of √3 and √2, which are twelfths and octaves before halving. So theme 1 rests on such stacks and uses closer chords for tension. A search chose its notes from a sequence of bass notes and the shape of a melody, weighing harshness against how far the parts move. Overall it is about as harsh as random chords, because its tense chords offset its smooth ones. Theme 2 is an ordinary chorale in pure intervals.
 
 **To make the files,** run `cargo run -p tools -- listen <folder>`. It makes two files for each choir: the whole theme alone, and the theme with a lone voice. The lone voice sings the same notes with every choir, with some that clash, a slide and a few quick taps.
 
@@ -175,9 +175,9 @@ A starting point, for the owner to approve in step 2.2:
 | Part | Language | Job |
 |---|---|---|
 | `engine/` | Rust | Songs, choir, land, sound and the ages |
-| `tools/` | Rust | The `world` command, which draws and measures songs, and the reference test |
+| `tools/` | Rust | The `world` command, which draws, sings and measures songs, and the reference test |
 | `web/` | TypeScript, WebGL2 | The site: globe, controls, saving, sharing. `web/wasm/` is the engine's way into the browser |
-| `songs/` | data | Themes and test songs |
+| `songs/` | data | A test song and its fingerprints. The themes are in the engine |
 | `voices/` | data | One file per contributor, from milestone 5 |
 | `app/` | chosen in step 7.2 | The phone apps, phase 2 |
 | `server/` | chosen in step 9.1 | Accounts and library, phase 3 |
@@ -346,7 +346,7 @@ All three [choirs](#the-sound) meet all six. `cargo run -p tools -- targets` pri
 | Glass | 0.995 | 0.306 | 48 | 5.5 times | 48 | 47 | 99%, 49% | 83%, 54% |
 | Voices | 0.995 | 0.334 | 48 | 7.9 times | 48 | 47 | 117%, 64% | 84%, 56% |
 
-We also tried the same songs over each choir's own theme, instead of random chords. The land meets targets 1 to 5 with every choir. With theme 1, the answer removes a median of 72% from random notes, below the 75% of target 6. Its chords are smoother than random ones, so there is less wrongness to remove and a better best note to compare with. It does meet the target for the harshest notes. Theme 2 meets all six.
+We also tried the same songs over each choir's own theme, instead of random chords. The land meets targets 1 to 5 with every choir. Target 6 is a near miss with theme 1. The answer removes a median of 72.3% from random notes with bells and 72.1% with glass. From the harshest notes it removes 74.6% with bells and 77.6% with glass. The target is 75% for both kinds. Theme 2 meets all six.
 
 ## Names and rights
 

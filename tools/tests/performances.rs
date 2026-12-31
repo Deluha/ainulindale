@@ -1,8 +1,10 @@
 //! Promises 1 and 2 of `docs/DESIGN.md`: a sung note is never blocked, corrected or
 //! removed, and the choir always answers.
 
+use std::collections::BTreeMap;
+
 use engine::answer::{ECHO_LOUDNESS, LOWER_ECHO_LOUDNESS, Singers, VOICE_LOUDNESS, Voice};
-use engine::choir::{Choir, Chord};
+use engine::choir::Choir;
 use engine::conductor::Line;
 use engine::globe::Globe;
 use engine::land::Land;
@@ -176,11 +178,20 @@ fn assert_performed(number: u32, sung: &[Note]) {
 
     let mut score = Score::new(choir(), theme(), &notes, 5);
     let (choir, theme) = (choir(), theme());
-    let mut heard_chord: Option<Chord> = None;
+    // What the choir should be singing: the theme's chord it started from, how that chord
+    // sounds now, and whose notes it echoes.
+    let mut base = theme.chord(0);
+    let mut expected_chord = base;
+    let mut echoes: BTreeMap<usize, f64> = BTreeMap::new();
+    let mut answering: Vec<usize> = Vec::new();
     let mut answered = 0;
+    let end = notes.iter().map(Note::end).max().unwrap();
+    let close = (end.next_multiple_of(HALF_BEAT) + HALF_BEAT).next_multiple_of(TICKS_PER_BEAT);
+    let close = close.max(5 * TICKS_PER_BEAT);
     for tick in 0.. {
         score.step();
         if score.is_over() {
+            assert!(tick > close);
             break;
         }
         let sings = score.sings();
@@ -189,10 +200,11 @@ fn assert_performed(number: u32, sung: &[Note]) {
             .copied()
             .filter(|(_, voice)| voice.singers == Singers::Lone)
             .collect();
+        let sounding = |note: &Note, tick| (note.start..note.end()).contains(&tick);
         let expected: Vec<(Line, Voice)> = notes
             .iter()
             .enumerate()
-            .filter(|(_, note)| (note.start..note.end()).contains(&tick))
+            .filter(|(_, note)| sounding(note, tick))
             .map(|(i, note)| {
                 let voice = Voice {
                     singers: Singers::Lone,
@@ -204,41 +216,50 @@ fn assert_performed(number: u32, sung: &[Note]) {
             .collect();
         assert_eq!(lone, expected);
 
-        let voice = |line: Line| sings.iter().find(|(l, _)| *l == line).map(|(_, v)| *v);
-        let chord: Chord = std::array::from_fn(|part| voice(Line::Part(part)).unwrap().pitch);
-        if !tick.is_multiple_of(HALF_BEAT) {
-            assert_eq!(
-                heard_chord,
-                Some(chord),
-                "the choir moved between half-beats"
-            );
-            continue;
-        }
-        heard_chord = Some(chord);
-        let landed: Vec<_> = landings
+        // A note that lands is waiting for its answer until the next half-beat.
+        let since = tick.saturating_sub(1) / HALF_BEAT * HALF_BEAT;
+        let landed: Vec<&(usize, Moment)> = landings
             .iter()
-            .filter(|(_, m)| (tick.saturating_sub(HALF_BEAT)..tick).contains(&m.start))
+            .filter(|(_, m)| (since..tick).contains(&m.start))
             .collect();
-        for (i, moment) in &landed {
-            // Several notes of one singer can land within a half-beat. Each note's latest
-            // pitch is the one that is echoed.
-            let latest = landed.iter().rfind(|(other, _)| other == i).unwrap();
-            if latest.1 != *moment {
-                continue;
+        if tick == close {
+            let last = notes.iter().enumerate().max_by_key(|(_, note)| note.end());
+            let (last, note) = last.unwrap();
+            let pitch = note.pitch_after(note.length);
+            expected_chord = choir.answering_chord(&theme.home(), pitch);
+            echoes = BTreeMap::from([(last, pitch)]);
+            answering = vec![last];
+        } else if tick < close && tick.is_multiple_of(HALF_BEAT) {
+            let next = theme.chord(tick / TICKS_PER_BEAT);
+            if let Some((_, last)) = landed.last() {
+                base = last.chord;
+                expected_chord = choir.answering_chord(&base, last.pitch);
+                answering = landed.iter().map(|(i, _)| *i).collect();
+                echoes.extend(landed.iter().map(|(i, m)| (*i, m.pitch)));
+                answered += landed.len();
+            } else if base != next {
+                (base, expected_chord) = (next, next);
+                answering.clear();
             }
-            let answer = choir.answer(&moment.chord, moment.pitch);
-            assert_eq!(voice(Line::Echo(*i)), Some(answer[5]));
-            assert_eq!(voice(Line::LowerEcho(*i)), Some(answer[6]));
-            answered += 1;
         }
-        match landed.last() {
-            Some((_, last)) => {
-                assert_eq!(chord, choir.answering_chord(&last.chord, last.pitch));
-            }
-            // With nothing new to answer, the choir can only stay or go on with the theme.
-            None if tick == 0 => assert_eq!(chord, theme.chord(0)),
-            None => {}
+        echoes.retain(|i, _| {
+            let waiting = !tick.is_multiple_of(HALF_BEAT) && landed.iter().any(|(j, _)| i == j);
+            sounding(&notes[*i], tick) || answering.contains(i) || waiting
+        });
+
+        let mut expected: Vec<(Line, Voice)> = Vec::new();
+        for (part, voice) in choir.alone(&expected_chord).into_iter().enumerate() {
+            expected.push((Line::Part(part), voice));
         }
+        for (&i, &pitch) in &echoes {
+            let [echo, lower] = choir.echo(pitch);
+            expected.extend([(Line::Echo(i), echo), (Line::LowerEcho(i), lower)]);
+        }
+        assert_eq!(
+            sings[..sings.len() - lone.len()],
+            expected,
+            "at tick {tick}"
+        );
     }
     assert_eq!(answered, landings.len(), "a landing was never answered");
 }

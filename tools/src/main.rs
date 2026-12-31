@@ -202,7 +202,7 @@ fn targets_table(count: usize) -> Outcome {
         ] {
             let found = reference::try_choir(choir, over, count);
             let percents = |[median, worst]: [f64; 2]| {
-                format!("{:.0}% / {:.0}%", 100.0 * median, 100.0 * worst)
+                format!("{:.1}% / {:.1}%", 100.0 * median, 100.0 * worst)
             };
             let met = found.targets().iter().filter(|&&met| met).count();
             println!(

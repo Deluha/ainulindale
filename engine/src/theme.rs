@@ -1,4 +1,4 @@
-//! What the choir sings: one chord on every beat.
+//! What the choir sings: a chord for every beat.
 
 use alloc::vec::Vec;
 
@@ -33,16 +33,16 @@ const SUNG: &[Written] = &[
 /// For voices with ordinary overtones.
 #[rustfmt::skip]
 const ORDINARY_OPENING: &[Written] = &[
-    ["C2", "G3", "C4", "E4"], ["A2", "E3", "C4", "A4"], ["F2", "C4", "A4", "C5"],
+    ["C2", "G3", "E4", "C5"], ["A2", "E3", "C4", "A4"], ["F2", "C4", "A4", "C5"],
     ["d3", "A3", "F4", "d5"], ["G2", "B3", "G4", "D5"],
 ];
 #[rustfmt::skip]
 const ORDINARY_SUNG: &[Written] = &[
-    ["C3", "G3", "E4", "C5"], ["E3", "B3", "G4", "B4"], ["F2", "C4", "F4", "A4"], ["C3", "G3", "E4", "G4"],
+    ["C3", "G3", "E4", "C5"], ["E2", "B3", "G4", "B4"], ["F2", "C4", "F4", "A4"], ["C3", "G3", "E4", "G4"],
     ["A2", "E3", "C4", "A4"], ["F2", "F3", "C4", "A4"], ["d3", "A3", "d4", "F4"], ["G2", "G3", "D4", "B4"],
-    ["C3", "G3", "E4", "C5"], ["E3", "B3", "G4", "E5"], ["A2", "C4", "A4", "E5"], ["F2", "C4", "A4", "F5"],
-    ["d3", "A3", "F4", "d5"], ["A2", "C4", "E4", "C5"], ["F2", "C4", "F4", "A4"], ["G2", "D4", "G4", "B4"],
-    ["A2", "E4", "A4", "C5"], ["E3", "G3", "E4", "B4"], ["F2", "C4", "F4", "A4"], ["G2", "D4", "G4", "B4"],
+    ["C3", "G3", "E4", "C5"], ["E3", "G3", "B4", "E5"], ["A2", "C4", "A4", "E5"], ["F2", "C4", "A4", "F5"],
+    ["d3", "A3", "F4", "d5"], ["A2", "C4", "E4", "C5"], ["F2", "C4", "F4", "A4"], ["G2", "G3", "D4", "B4"],
+    ["A2", "E3", "C4", "C5"], ["E2", "G3", "E4", "B4"], ["F2", "C4", "F4", "A4"], ["G2", "G3", "D4", "B4"],
 ];
 
 /// Where both themes put C2, in cents above 55 Hz. It is an ordinary C.

@@ -97,8 +97,8 @@ const ECHO_SPREADS: f64 = 0.5;
 const LATENESS: f64 = 0.12;
 /// Quieter than this is silence.
 const SILENCE: f64 = 1e-3;
-/// How far singers are from being together besides that, in hertz for each cent of spread.
-const LOW_SPREAD: f64 = 0.08;
+/// How far singers of any choir are from being together besides their spread, in hertz.
+const LOW_SPREAD: f64 = 0.6;
 
 /// Someone who sings, as you hear them.
 #[derive(Clone, Copy)]
@@ -109,8 +109,9 @@ struct Singer {
     late: f64,
     /// How loud this singer is within the group.
     share: f64,
-    /// How far off the group's pitch, in cents.
+    /// How far off the group's pitch, in cents and on top of that in hertz.
     off: f64,
+    off_hertz: f64,
     /// Numbers between 0 and 1 that make this singer different from the others.
     own: [f64; 3],
 }
@@ -143,6 +144,7 @@ struct Paces {
     fade: f64,
     lone_swell: f64,
     lone_fade: f64,
+    hush: f64,
     bloom: f64,
     colour: f64,
     mouth: f64,
@@ -159,6 +161,7 @@ impl Paces {
             fade: pace(1.4 * manner.swell),
             lone_swell: pace(0.025),
             lone_fade: pace(0.12),
+            hush: pace(0.03),
             bloom: pace(BLOOM),
             colour: pace(0.06),
             mouth: pace(0.5),
@@ -181,6 +184,8 @@ struct Strand {
     pitches: [f64; 2],
     to_level: f64,
     levels: [f64; 2],
+    /// Below 1 while the singer moves to another note.
+    hush: f64,
     /// Seconds since the singer began, and since the singer last moved.
     age: f64,
     still: f64,
@@ -249,7 +254,7 @@ impl Sound {
                 let echoing = self.parts.iter().flat_map(|part| &part.echo);
                 echoing.for_each(|&s| join(s));
             }
-            Singers::Lone => LONE.into_iter().for_each(join),
+            Singers::Lone => join(LONE),
         }
     }
 
@@ -266,13 +271,18 @@ impl Sound {
             let cents = strand.wavering_pitch(&self.manner, self.time);
             // A few cents mean little at the bottom, where voices would drift in and out of
             // step for seconds on end.
-            let hertz = BASE_HERTZ * frequency(cents) + strand.singer.off * LOW_SPREAD;
+            let hertz = BASE_HERTZ * frequency(cents) + strand.singer.off_hertz;
             let (bright, open) = (strand.bright, strand.open);
+            let hush = match strand.line {
+                Line::Lone(_) => 1.0,
+                _ => strand.hush,
+            };
+            let level = strand.levels[1] * hush;
             for (k, (wave, overtone)) in strand.waves.iter_mut().zip(self.overtones).enumerate() {
                 let hertz = hertz * overtone.ratio;
                 let gains = if hertz < 0.45 * self.rate {
                     let bloom = if k == 0 { 1.0 } else { bright };
-                    let loudness = LOUDNESS * self.manner.loudness * strand.levels[1];
+                    let loudness = LOUDNESS * self.manner.loudness * level;
                     ears(
                         loudness * overtone.loudness * bloom * tone(&self.manner, hertz, open),
                         hertz,
@@ -308,23 +318,14 @@ impl Sound {
     }
 }
 
-/// The lone voice is right in front of you. Two faint voices beside it make it warmer, and
-/// are as far above its pitch as below.
-const LONE: [Singer; 3] = {
-    const fn singer(side: f64, share: f64, off: f64, own: f64) -> Singer {
-        Singer {
-            side,
-            late: 0.0,
-            share,
-            off,
-            own: [own; 3],
-        }
-    }
-    [
-        singer(0.0, 0.94, 0.0, 0.0),
-        singer(-0.3, 0.24, -4.0, 0.4),
-        singer(0.3, 0.24, 4.0, 0.7),
-    ]
+/// The lone voice is right in front of you.
+const LONE: Singer = Singer {
+    side: 0.0,
+    late: 0.0,
+    share: 1.0,
+    off: 0.0,
+    off_hertz: 0.0,
+    own: [0.0; 3],
 };
 
 impl Part {
@@ -349,6 +350,7 @@ impl Part {
                 late: LATENESS * own[0],
                 share: 1.0 / (0.6 + distance),
                 off: choir.manner.spread * (2.0 * own[1] - 1.0),
+                off_hertz: LOW_SPREAD * (2.0 * own[1] - 1.0),
                 own,
             };
             sing.push(singer);
@@ -358,7 +360,8 @@ impl Part {
                 ..singer
             });
         }
-        // Near singers are louder than far ones, but the part as a whole stays as loud.
+        // Near singers are louder than far ones, but the part as a whole stays as loud on
+        // average.
         let squares: f64 = sing.iter().map(|singer| singer.share * singer.share).sum();
         for singer in &mut sing {
             singer.share /= libm::sqrt(squares);
@@ -396,6 +399,7 @@ impl Strand {
             pitches: [voice.pitch; 2],
             to_level: 0.0,
             levels: [0.0; 2],
+            hush: 1.0,
             age: 0.0,
             still: 0.0,
             bloom: 1.0,
@@ -444,23 +448,24 @@ impl Strand {
         let glide = if lone { paces.lone_glide } else { paces.glide };
         approach(&mut self.pitches, self.to_pitch, glide);
 
-        // Voices sing more softly on their way to another note.
+        // The choir sings more softly on its way to another note.
         let way = (self.to_pitch - self.pitches[1]).abs();
-        let hush = if lone {
-            1.0
-        } else {
-            1.0 - 0.55 * (way / 250.0).min(1.0)
-        };
+        let hush = 1.0 - 0.55 * (way / 250.0).min(1.0);
+        self.hush += paces.hush * (hush - self.hush);
         let swell = match (lone, self.to_level > 0.0) {
             (true, true) => paces.lone_swell,
             (true, false) => paces.lone_fade,
             (false, true) => paces.swell,
             (false, false) => paces.fade,
         };
-        approach(&mut self.levels, hush * self.to_level, swell);
+        approach(&mut self.levels, self.to_level, swell);
 
         self.bloom -= paces.bloom * self.bloom;
-        let bright = manner.ring + (1.0 - manner.ring) * self.bloom;
+        let bright = if lone {
+            1.0
+        } else {
+            manner.ring + (1.0 - manner.ring) * self.bloom
+        };
         self.bright += paces.colour * (bright - self.bright);
         let open = (self.still / 1.2).min(1.0);
         self.open += paces.mouth * (open - self.open);
@@ -526,7 +531,7 @@ fn ears(loudness: f64, hertz: f64, side: f64) -> [f64; 4] {
         loudness * core::f64::consts::FRAC_1_SQRT_2 * (1.0 + x * (0.5 - x * (0.125 - 0.0625 * x)))
     };
     let (left, right) = (ear(-shade), ear(shade));
-    [left * cos, left * sin, right * cos, -right * sin]
+    [left * cos, -left * sin, right * cos, right * sin]
 }
 
 /// Leaves quiet sound as it is, and never goes beyond 1.
@@ -633,5 +638,36 @@ impl Waves {
             self.work_out();
         }
         [0, 1].map(|ear| core::array::from_fn(|i| self.sums[i][ear].iter().sum()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A wave from the right is louder in the right ear, and gets there first.
+    #[test]
+    fn the_near_ear_hears_more_and_sooner() {
+        let hertz = 300.0;
+        let mut waves = Waves::new();
+        let gains = ears(1.0, hertz, 0.8);
+        let mut wave = Wave {
+            point: [1.0, 0.0],
+            gains: gains.map(|gain| gain as f32),
+        };
+        waves.add(&mut wave, 2.0 * PI * hertz / 48_000.0, gains);
+        let [left, right] = waves.finish();
+        let peak = |ear: &[f32]| {
+            let highest = |a: usize, b: usize| if ear[b] > ear[a] { b } else { a };
+            let at = (0..BLOCK).reduce(highest).unwrap();
+            (at, ear[at])
+        };
+        let ((left_at, left), (right_at, right)) = (peak(&left), peak(&right));
+        assert!(right > left);
+        // 0.8 of the way round the head, about half a millisecond.
+        assert!(
+            (20..=30).contains(&(left_at - right_at)),
+            "{left_at} {right_at}"
+        );
     }
 }

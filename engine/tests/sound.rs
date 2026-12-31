@@ -88,6 +88,29 @@ fn the_lone_voice_is_heard_at_exactly_the_pitch_it_sings() {
     }
 }
 
+/// It is the one voice that has nothing added, so it mustn't throb. The room moves a little.
+#[test]
+fn a_held_lone_note_stays_level() {
+    for choir in 0..3 {
+        for pitch in [1300.0, 2800.0, 3600.0] {
+            let mut sound = Sound::new(&Choir::by_number(choir).unwrap(), RATE);
+            sound.sing(&[lone(pitch)]);
+            hear(&mut sound, 400);
+            let heard = hear(&mut sound, 1500);
+            let levels: Vec<f64> = heard
+                .as_chunks::<2400>()
+                .0
+                .iter()
+                .map(|c| 10.0 * c.iter().map(|s| s * s).sum::<f64>().log10())
+                .collect();
+            let highest = levels.iter().copied().fold(f64::MIN, f64::max);
+            let lowest = levels.iter().copied().fold(f64::MAX, f64::min);
+            let swing = highest - lowest;
+            assert!(swing < 4.5, "choir {choir}, {pitch}: {swing} dB");
+        }
+    }
+}
+
 #[test]
 fn even_the_shortest_tap_is_heard() {
     let mut sound = Sound::new(&Choir::reference(), RATE);
