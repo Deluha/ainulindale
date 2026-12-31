@@ -138,7 +138,7 @@ fn a_quick_tap_counts_for_half_a_beat_wherever_it_falls() {
 }
 
 #[test]
-fn notes_can_join_in_any_order_and_leave_without_a_trace() {
+fn notes_can_join_in_any_order() {
     let (globe, choir, theme) = setting();
     let notes = [
         note(),
@@ -189,6 +189,35 @@ fn every_note_shapes_the_land_whatever_its_pitch_and_place() {
             assert!(land.heights().above_sea.iter().all(|h| h.is_finite()));
         }
     }
+}
+
+#[test]
+fn loudness_does_not_shape_the_land() {
+    let (globe, choir, theme) = setting();
+    let [quiet, loud] = [1, 127].map(|loudness| {
+        let mut land = Land::new(&globe);
+        land.add_note(&globe, &choir, &theme, &Note { loudness, ..note() });
+        land
+    });
+    assert_eq!(quiet, loud);
+}
+
+#[test]
+fn a_very_long_note_gives_the_same_land_as_its_pieces() {
+    let (globe, choir, theme) = setting();
+    let beats = 100;
+    let mut whole = Land::new(&globe);
+    let long = Note {
+        length: beats * TICKS_PER_BEAT,
+        ..note()
+    };
+    whole.add_note(&globe, &choir, &theme, &long);
+    let mut pieces = Land::new(&globe);
+    for beat in 0..beats {
+        let start = note().start + beat * TICKS_PER_BEAT;
+        pieces.add_note(&globe, &choir, &theme, &Note { start, ..note() });
+    }
+    assert_eq!(whole, pieces);
 }
 
 #[test]

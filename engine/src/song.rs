@@ -119,15 +119,22 @@ impl Note {
 
     /// The pitch in cents, some ticks after the note starts.
     pub fn pitch_after(&self, ticks: u32) -> f64 {
-        let (mut time, mut pitch) = (0, self.pitch);
-        for bend in &self.bends {
-            if ticks < bend.after {
-                let way = (ticks - time) as f64 / (bend.after - time) as f64;
-                return pitch as f64 + way * (bend.pitch - pitch) as f64;
+        let next = self.bends.partition_point(|bend| bend.after <= ticks);
+        let last = match next {
+            0 => Bend {
+                after: 0,
+                pitch: self.pitch,
+            },
+            _ => self.bends[next - 1],
+        };
+        let start = last.pitch as f64;
+        match self.bends.get(next) {
+            None => start,
+            Some(bend) => {
+                let way = (ticks - last.after) as f64 / (bend.after - last.after) as f64;
+                start + way * (bend.pitch - last.pitch) as f64
             }
-            (time, pitch) = (bend.after, bend.pitch);
         }
-        pitch as f64
     }
 
     fn is_valid(&self) -> bool {

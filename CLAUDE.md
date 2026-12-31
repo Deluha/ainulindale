@@ -29,8 +29,7 @@ From `web/`:
 
 ```sh
 npm ci
-npm run engine                # build the engine for the browser, always before testing
-npm run check && npm test     # Chromium only; the automatic checks add Firefox and WebKit
+npm run check && npm test     # builds the engine first. Chromium only; the automatic checks add Firefox and WebKit
 ```
 
-If a change to the land is meant, the fingerprint in `songs/` and the results in `docs/DESIGN.md` may need updating. The failing test says which.
+If a change to the land is meant, the fingerprints in `songs/` and the results in `docs/DESIGN.md` may need updating. The failing test says which.

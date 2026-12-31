@@ -147,7 +147,7 @@ A starting point, for the owner to approve in step 2.2:
 
 **Rules for the engine.** It contains no browser code, no clock, no source of randomness, and none of the device's own maths functions. It is built without Rust's standard library, so using any of these by accident doesn't compile.
 
-The last rule matters more than it looks. We ran 300,000 values each of sine, exponential, logarithm and power through Rust's built-in versions, once as a Linux program and once as WebAssembly, in Node and in Chromium. All four gave different bits. The `libm` package gave identical bits for all four, and so did a whole land calculation that used only `libm`. The automatic checks now compare a whole song's land, byte for byte, in Chromium, Firefox and WebKit, and on Intel and ARM processors. Real phones are still untested.
+The last rule matters more than it looks. We ran 300,000 values each of sine, exponential, logarithm and power through Rust's built-in versions, once as a Linux program and once as WebAssembly, in Node and in Chromium. All four gave different bits. The `libm` package gave identical bits for all four, and so did a whole land calculation that used only `libm`. The automatic checks now compare a whole song's land, byte for byte, in Chromium, Firefox and WebKit, and on Intel and ARM processors. They also compare the sums before rounding, where the smallest difference in the maths shows. Real phones are still untested.
 
 **Building for the browser.** `rustup target add wasm32-unknown-unknown` followed by a plain `cargo build` was enough. No extra tools were needed, and the test file was 56 KB.
 
@@ -168,7 +168,7 @@ Start the live land at 10,242 places, which is an evenly divided icosahedron. Se
 
 **A song file** holds whole numbers only: the engine version, the theme, the choir, and for each note its singer, start, length, pitch, loudness, latitude and longitude. Pitch is in cents, and places are in hundredths of a degree. Time is in ticks, 240 to a beat, so changing the tempo doesn't change the land. A note that slides also keeps its pitch at each bend, and moves evenly in between. The singer is a number, so that a song can hold several lone voices later. The choir's answer isn't stored, because the engine works it out again. A hundred plain notes come to at most about 1,100 bytes. `engine/src/song.rs` describes the bytes.
 
-There are limits, so that a broken or hostile file can't break the sums: 16,384 notes, about nine hours, and ten octaves either side of 55 Hz. A song outside them is refused as a whole. No note is ever quietly left out.
+There are limits, so that a broken or hostile file can't break the sums: 16,384 notes, about nine hours, and ten octaves either side of 55 Hz. A song outside them is refused as a whole. No note is ever quietly left out. The limits don't bound the time a song takes: a small file can still hold days of work. So the page must be able to stop a song from a link (step 2.4), and the checks need a limit of their own for a stranger's file (step 5.1).
 
 A song's identity comes from these contents, so merging two devices means adding up their songs. Its name, the song it grew from and any kept histories are stored beside it and don't change its identity.
 

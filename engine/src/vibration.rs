@@ -90,6 +90,14 @@ impl Stance {
     /// The stillness of every place, in whole steps, while the choir sings a chord.
     /// `voice` is the pitch of the lone voice, and is ignored if the choir is alone.
     pub fn stillness(&self, chord: &Chord, voice: Option<f64>) -> Vec<i32> {
+        let to_steps = |s: &f64| libm::round(s * STEPS_PER_UNIT) as i32;
+        let stillness = self.unrounded_stillness(chord, voice);
+        stillness.iter().map(to_steps).collect()
+    }
+
+    /// The same before it is rounded. Rounding hides small differences between devices,
+    /// so the tests that look for them compare this too.
+    pub fn unrounded_stillness(&self, chord: &Chord, voice: Option<f64>) -> Vec<f64> {
         let mut soundings = Vec::new();
         for (part, &pitch) in chord.iter().enumerate() {
             self.sound(&mut soundings, Source::Part(part), pitch, 1.0);
@@ -97,7 +105,7 @@ impl Stance {
         if let Some(pitch) = voice.filter(|_| !self.voice.is_empty()) {
             self.sound(&mut soundings, Source::Voice, pitch, VOICE_LOUDNESS);
         }
-        to_steps(&self.movement(&group(soundings)))
+        to_stillness(self.movement(&group(soundings)))
     }
 
     /// Adds the overtones of one voice, leaving out those too high to move the land.
@@ -195,15 +203,16 @@ fn group(mut soundings: Vec<Sounding>) -> Vec<Vec<Sounding>> {
     groups
 }
 
-fn to_steps(movement: &[f64]) -> Vec<i32> {
+fn to_stillness(mut movement: Vec<f64>) -> Vec<f64> {
     let average = movement.iter().sum::<f64>() / movement.len() as f64;
-    if average == 0.0 {
-        return vec![0; movement.len()];
+    for m in &mut movement {
+        *m = if average == 0.0 {
+            0.0
+        } else {
+            -libm::log(*m / average + SOFTENING)
+        };
     }
     movement
-        .iter()
-        .map(|m| libm::round(-libm::log(m / average + SOFTENING) * STEPS_PER_UNIT) as i32)
-        .collect()
 }
 
 /// One row over all places for each pattern, seen from `source`.

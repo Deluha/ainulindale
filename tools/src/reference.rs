@@ -5,7 +5,7 @@ use std::f64::consts::PI;
 use engine::choir::{Choir, Chord};
 use engine::globe::Globe;
 use engine::land::{Heights, Land};
-use engine::song::{Note, TICKS_PER_BEAT};
+use engine::song::{Note, Song, TICKS_PER_BEAT};
 use engine::theme::Theme;
 use engine::vector::{Vector, unit};
 use engine::vibration::Stance;
@@ -64,6 +64,11 @@ pub struct TestSong {
 pub fn songs(count: usize) -> Vec<TestSong> {
     let mut draws = Draws::default();
     (0..count).map(|_| song(&mut draws)).collect()
+}
+
+/// The song in `songs/`, whose land must have the same bytes on every device.
+pub fn stored_song() -> Song {
+    Song::new(0, 0, songs(1)[0].whole_notes()).expect("the notes are valid")
 }
 
 fn song(draws: &mut Draws) -> TestSong {

@@ -119,7 +119,7 @@ fn show_song(file: &Path) -> Outcome {
 }
 
 fn write_test_song(file: &Path) -> Outcome {
-    let song = Song::new(0, 0, reference::songs(1)[0].whole_notes())?;
+    let song = reference::stored_song();
     fs::write(file, song.encode()).map_err(|e| format!("can't write {}: {e}", file.display()))?;
     Ok(())
 }

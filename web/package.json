@@ -5,6 +5,7 @@
   "scripts": {
     "engine": "cargo build --release --target wasm32-unknown-unknown -p engine-wasm",
     "check": "tsc",
+    "pretest": "npm run engine -- --locked",
     "test": "playwright test"
   },
   "engines": {

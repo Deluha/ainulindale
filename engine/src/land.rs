@@ -1,5 +1,6 @@
 //! The land: the stillness of every moment, added up.
 
+use alloc::collections::BTreeMap;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -60,11 +61,17 @@ impl Land {
     /// Adds everything one note does to the land.
     pub fn add_note(&mut self, globe: &Globe, choir: &Choir, theme: &Theme, note: &Note) {
         let stance = Stance::facing(globe, choir, note.place());
+        // A long note meets the same chords again and again. Each is worked out once.
+        let mut weights: BTreeMap<_, u32> = BTreeMap::new();
         for moment in moments(note, theme) {
+            let key = (moment.pitch.to_bits(), moment.chord.map(f64::to_bits));
+            *weights.entry(key).or_default() += moment.weight;
+        }
+        for ((pitch, chord), weight) in weights {
             // Half of a moment is how it lands and half is the answer. Until step 1.2
             // of the roadmap there is no answer, so the landing counts twice.
-            let landed = stance.stillness(&moment.chord, Some(moment.pitch));
-            self.add(&landed, 2 * moment.weight);
+            let landed = stance.stillness(&chord.map(f64::from_bits), Some(f64::from_bits(pitch)));
+            self.add(&landed, 2 * weight);
         }
     }
 
@@ -102,6 +109,24 @@ impl Land {
             sea_level,
         }
     }
+}
+
+/// The stillness of every note's first moment, added up without rounding. It isn't a land.
+/// It exists to be compared between devices: the smallest difference in their maths
+/// shows here, where the land's rounding would hide it.
+pub fn unrounded_check(globe: &Globe, song: &Song) -> Option<Vec<f64>> {
+    let theme = Theme::by_number(song.theme)?;
+    let choir = Choir::by_number(song.choir)?;
+    let mut sums = vec![0.0; globe.places.len()];
+    for note in song.notes() {
+        let stance = Stance::facing(globe, &choir, note.place());
+        let chord = theme.chord(note.start / TICKS_PER_BEAT);
+        let stillness = stance.unrounded_stillness(&chord, Some(note.pitch as f64));
+        for (sum, s) in sums.iter_mut().zip(stillness) {
+            *sum += s;
+        }
+    }
+    Some(sums)
 }
 
 /// The value that a share of all values lie below, between two values if need be.

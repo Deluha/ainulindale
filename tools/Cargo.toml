@@ -15,4 +15,6 @@ engine.workspace = true
 png = "0.18"
 
 [dev-dependencies]
-sha2 = "0.10"
+# Without its default features. With them, this would quietly give the engine the
+# standard library too, and with it the device's own maths.
+sha2 = { version = "0.10", default-features = false }

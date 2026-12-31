@@ -1,15 +1,15 @@
 //! The engine's doors for the browser. JavaScript writes a song into memory it asked
-//! for, calls [`land_of_song`], and reads the heights where [`heights`] says they are.
+//! for, calls [`land_of_song`], and reads the heights where [`numbers`] says they are.
 
 use std::cell::RefCell;
 
 use engine::globe::Globe;
-use engine::land::Land;
+use engine::land::{Land, unrounded_check};
 use engine::song::Song;
 
 thread_local! {
     static INPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
-    static HEIGHTS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
+    static NUMBERS: RefCell<Vec<f64>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Makes room for a song of `length` bytes, and says where to write it.
@@ -26,17 +26,27 @@ pub extern "C" fn room_for_song(length: usize) -> *mut u8 {
 /// engine can't sing the song.
 #[unsafe(no_mangle)]
 pub extern "C" fn land_of_song() -> usize {
-    let heights = INPUT.with_borrow(|input| {
-        let song = Song::decode(input).ok()?;
-        let globe = Globe::new(Globe::LIVE_DIVISIONS);
-        Some(Land::of_song(&globe, &song)?.heights().above_sea)
-    });
-    HEIGHTS.replace(heights.unwrap_or_default());
-    HEIGHTS.with_borrow(Vec::len)
+    work_out(|globe, song| Some(Land::of_song(globe, song)?.heights().above_sea))
 }
 
-/// Where the heights above sea level are: one 64-bit number for each place.
+/// The same for [`unrounded_check`], which tests use to compare devices.
 #[unsafe(no_mangle)]
-pub extern "C" fn heights() -> *const f64 {
-    HEIGHTS.with_borrow(|heights| heights.as_ptr())
+pub extern "C" fn check_of_song() -> usize {
+    work_out(unrounded_check)
+}
+
+fn work_out(work: impl Fn(&Globe, &Song) -> Option<Vec<f64>>) -> usize {
+    let numbers = INPUT.with_borrow(|input| {
+        let song = Song::decode(input).ok()?;
+        work(&Globe::new(Globe::LIVE_DIVISIONS), &song)
+    });
+    NUMBERS.replace(numbers.unwrap_or_default());
+    NUMBERS.with_borrow(Vec::len)
+}
+
+/// Where the results are: one 64-bit number for each place. A land's are its heights
+/// above sea level.
+#[unsafe(no_mangle)]
+pub extern "C" fn numbers() -> *const f64 {
+    NUMBERS.with_borrow(|numbers| numbers.as_ptr())
 }
