@@ -137,7 +137,26 @@ impl Note {
         }
     }
 
-    fn is_valid(&self) -> bool {
+    /// The same note, ended after this many ticks. What was sung until then stays as it was,
+    /// to the nearest cent.
+    pub fn cut(&self, length: u32) -> Note {
+        let kept = self.bends.partition_point(|bend| bend.after <= length);
+        let mut bends = self.bends[..kept].to_vec();
+        let arrived = bends.last().is_some_and(|bend| bend.after == length);
+        if kept < self.bends.len() && !arrived {
+            bends.push(Bend {
+                after: length,
+                pitch: libm::round(self.pitch_after(length)) as i32,
+            });
+        }
+        Note {
+            length,
+            bends,
+            ..*self
+        }
+    }
+
+    pub fn is_valid(&self) -> bool {
         let pitch_ok = |pitch: i32| (-MAX_CENTS..=MAX_CENTS).contains(&pitch);
         let mut last = 0;
         self.length >= 1

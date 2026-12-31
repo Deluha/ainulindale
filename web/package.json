@@ -3,9 +3,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "engine": "cargo build --release --target wasm32-unknown-unknown -p engine-wasm",
+    "engine": "cargo build --release --locked --target wasm32-unknown-unknown -p engine-wasm",
+    "build": "npm run engine && node build.mjs",
+    "start": "npm run engine && node build.mjs --serve",
     "check": "tsc",
-    "pretest": "npm run engine -- --locked",
+    "pretest": "npm run engine",
     "test": "playwright test"
   },
   "engines": {
@@ -14,6 +16,7 @@
   "devDependencies": {
     "@playwright/test": "^1.63.0",
     "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
   }
 }

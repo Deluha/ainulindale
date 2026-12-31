@@ -19,19 +19,20 @@ for (const { title, door, file } of checks) {
     const fingerprint = await readFile(new URL(`songs/${file}`, root), "utf8");
 
     const bytes = await page.evaluate(
-      async ([engine, song, door]) => {
-        const { instance } = await WebAssembly.instantiate(Uint8Array.from(engine));
+      async ([program, song, door]) => {
+        const { instance } = await WebAssembly.instantiate(Uint8Array.from(program));
         const doors = instance.exports as {
           memory: WebAssembly.Memory;
-          room_for_song(length: number): number;
-          land_of_song(): number;
-          check_of_song(): number;
+          room(length: number): number;
+          land_of_song(): void;
+          check_of_song(): void;
           numbers(): number;
+          numbers_length(): number;
         };
-        const room = doors.room_for_song(song.length);
+        const room = doors.room(song.length);
         new Uint8Array(doors.memory.buffer).set(song, room);
-        const places = doors[door]();
-        return Array.from(new Uint8Array(doors.memory.buffer, doors.numbers(), places * 8));
+        doors[door]();
+        return Array.from(new Uint8Array(doors.memory.buffer, doors.numbers(), doors.numbers_length() * 8));
       },
       [Array.from(engine), Array.from(song), door] as const,
     );

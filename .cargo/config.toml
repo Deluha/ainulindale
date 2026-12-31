@@ -1,0 +1,4 @@
+# Every browser we aim for can do several sums at once. It makes the sound and the land
+# faster, and the results are exactly the same.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

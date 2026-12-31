@@ -2,10 +2,20 @@ import { defineConfig } from "@playwright/test";
 
 // Cloud sessions only have Chromium. The automatic checks run all three.
 const browsers = process.env.CI ? (["chromium", "firefox", "webkit"] as const) : (["chromium"] as const);
+const port = 4173;
 
 export default defineConfig({
   testDir: "tests",
   forbidOnly: !!process.env.CI,
-  timeout: 120_000,
+  // Songs are sung in real time.
+  timeout: 200_000,
+  fullyParallel: true,
+  workers: 3,
+  use: { baseURL: `http://127.0.0.1:${port}/` },
+  webServer: {
+    command: `node build.mjs --serve --port ${port}`,
+    url: `http://127.0.0.1:${port}/`,
+    reuseExistingServer: false,
+  },
   projects: browsers.map((browserName) => ({ name: browserName, use: { browserName } })),
 });
