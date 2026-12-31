@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 
 use engine::globe::Globe;
-use engine::land::{Land, unrounded_check};
+use engine::land::{Heights, unrounded_check};
 use engine::song::Song;
 
 thread_local! {
@@ -26,7 +26,7 @@ pub extern "C" fn room_for_song(length: usize) -> *mut u8 {
 /// engine can't sing the song.
 #[unsafe(no_mangle)]
 pub extern "C" fn land_of_song() -> usize {
-    work_out(|globe, song| Some(Land::of_song(globe, song)?.heights().above_sea))
+    work_out(|globe, song| Some(Heights::of_song(globe, song)?.above_sea))
 }
 
 /// The same for [`unrounded_check`], which tests use to compare devices.

@@ -4,10 +4,12 @@ use std::io::BufWriter;
 use std::path::Path;
 use std::process::ExitCode;
 
+use engine::choir::Choir;
 use engine::globe::Globe;
-use engine::land::Land;
+use engine::land::Heights;
 use engine::performance::{Performance, Score};
 use engine::song::Song;
+use engine::theme::Theme;
 use engine::vector::Vector;
 use tools::in_parallel;
 use tools::measures::{Measures, medians, quantile};
@@ -70,8 +72,8 @@ fn read_song(file: &Path) -> Result<Song, Box<dyn Error>> {
     Ok(Song::decode(&bytes).map_err(|e| format!("{}: {e}", file.display()))?)
 }
 
-fn land_of(globe: &Globe, song: &Song) -> Result<Land, Box<dyn Error>> {
-    Ok(Land::of_song(globe, song).ok_or(UNKNOWN)?)
+fn land_of(globe: &Globe, song: &Song) -> Result<Heights, Box<dyn Error>> {
+    Ok(Heights::of_song(globe, song).ok_or(UNKNOWN)?)
 }
 
 fn places(song: &Song) -> Vec<Vector> {
@@ -81,7 +83,7 @@ fn places(song: &Song) -> Vec<Vector> {
 fn draw_song(file: &Path, picture: &Path) -> Outcome {
     let song = read_song(file)?;
     let globe = Globe::new(Globe::LIVE_DIVISIONS);
-    let heights = land_of(&globe, &song)?.heights();
+    let heights = land_of(&globe, &song)?;
     write_png(picture, &draw(&globe, &heights, &places(&song), 700))
 }
 
@@ -132,7 +134,7 @@ fn write_png(file: &Path, picture: &Picture) -> Outcome {
 fn measure_song(file: &Path) -> Outcome {
     let song = read_song(file)?;
     let globe = Globe::new(Globe::LIVE_DIVISIONS);
-    let heights = land_of(&globe, &song)?.heights();
+    let heights = land_of(&globe, &song)?;
     print_header();
     let measures = Measures::of(&globe, &heights, &places(&song));
     print_row("this song", measures.values());
@@ -200,7 +202,12 @@ fn targets_table(count: usize) -> Outcome {
             (Over::RandomChords, "random"),
             (Over::ItsTheme, "its theme"),
         ] {
-            let found = reference::try_choir(choir, over, count);
+            let found = reference::try_choir(
+                &Choir::by_number(choir.1).ok_or(UNKNOWN)?,
+                &Theme::by_number(choir.2).ok_or(UNKNOWN)?,
+                over,
+                count,
+            );
             let percents = |[median, worst]: [f64; 2]| {
                 format!("{:.1}% / {:.1}%", 100.0 * median, 100.0 * worst)
             };

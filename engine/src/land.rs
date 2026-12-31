@@ -12,9 +12,6 @@ use crate::song::{Note, Song, TICKS_PER_BEAT};
 use crate::theme::Theme;
 use crate::vibration::Stance;
 
-/// The sea covers this share of the globe.
-const SEA_SHARE: f64 = 0.65;
-
 /// The land while it grows. Sums are whole numbers, so notes can be added in any order
 /// and give exactly the same land.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,6 +28,15 @@ pub struct Heights {
     pub sea_level: f64,
 }
 
+impl Heights {
+    /// The land of a whole song. Returns nothing if this engine doesn't know the song's
+    /// theme or choir.
+    pub fn of_song(globe: &Globe, song: &Song) -> Option<Heights> {
+        let sea = Choir::by_number(song.choir)?.sphere.sea;
+        Some(Land::of_song(globe, song)?.heights(sea))
+    }
+}
+
 impl Land {
     pub fn new(globe: &Globe) -> Land {
         Land {
@@ -38,8 +44,7 @@ impl Land {
         }
     }
 
-    /// The land of a whole song. Returns nothing if this engine doesn't know the song's
-    /// theme or choir.
+    /// The sums behind the land of a whole song.
     pub fn of_song(globe: &Globe, song: &Song) -> Option<Land> {
         let theme = Theme::by_number(song.theme)?;
         let choir = Choir::by_number(song.choir)?;
@@ -85,8 +90,8 @@ impl Land {
     }
 
     /// Scales the land so that its heights have an average of 0 and a standard deviation
-    /// of 1, then measures them from sea level.
-    pub fn heights(&self) -> Heights {
+    /// of 1, then measures them from sea level. The sea covers this share of the globe.
+    pub fn heights(&self, sea: f64) -> Heights {
         let count = self.totals.len();
         let sum: i128 = self.totals.iter().map(|&t| t as i128).sum();
         let mut heights: Vec<f64> = self
@@ -101,7 +106,7 @@ impl Land {
                 *h /= deviation;
             }
         }
-        let sea_level = quantile(&heights, SEA_SHARE);
+        let sea_level = quantile(&heights, sea);
         for h in &mut heights {
             *h -= sea_level;
         }

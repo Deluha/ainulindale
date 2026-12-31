@@ -60,6 +60,8 @@ Two things you do shape the land:
 - **Where you sing.** The sphere moves most right beneath you. So a sea opens there, and land gathers elsewhere.
 - **How high you sing.** Low notes draw broad land with smooth coasts, and often bigger rivers. High notes draw ragged coasts.
 
+The choir you sing with matters too, because each has [its own kind of world](#the-sound).
+
 Whether your note is "right" or "wrong" hardly matters. A note that clashes gives you about as much of a world as one that fits.
 
 **The choir alone makes a crystal.** Its singers stand in a perfectly regular arrangement, so its land is perfectly regular too.
@@ -70,7 +72,7 @@ Whether your note is "right" or "wrong" hardly matters. A note that clashes give
 
 The engine cuts every note at the half-beats of the song, not of the note. Each piece takes the pitch it starts with and the chord it starts under, and neighbouring pieces that share both count as one. If you sing on past the end of the theme's chords, the ones after the opening start again. How loudly you sing is heard but doesn't shape the land: in the sums, the lone voice always has loudness 2.
 
-**Every note stands on its own.** What a note does to the land depends only on its pitch, its place, its length and the chord it meets. The land is the theme and all the notes, added up. So changing one note never disturbs what the others did, and in the shared world it doesn't matter who joined first.
+**Every note stands on its own.** What a note does to the land depends only on the choir, its pitch, its place, its length and the chord it meets. The land is the theme and all the notes, added up. So changing one note never disturbs what the others did, and in the shared world it doesn't matter who joined first.
 
 **Every place knows its song.** Because the land is a sum, we can work out what each note did at any place. Its share is the stillness it brought there, less the average over the globe. The shares add up to the height of the place, before sea level is set. That is what makes "touch a mountain and hear it" possible.
 
@@ -126,7 +128,7 @@ Voices glide between notes and swell in gently. That suits a choir, and it hides
 
 ## The sound
 
-Nobody has listened to it yet. That is step 1.3 of the roadmap. This is what has been built, and why.
+The owner listened to three choirs in step 1.3 and kept all of them. This is what has been built, and why.
 
 **You hear the choir from where you stand.** The choir always turns to face you, so you always hear it from the same spot among the singers, wherever on the globe you sing from. Each singer is heard from their own side. Near ones are louder than far ones, and the echo starts next to you and spreads outwards.
 
@@ -134,16 +136,31 @@ Nobody has listened to it yet. That is step 1.3 of the roadmap. This is what has
 
 - The echo is half as loud as in the land's sums, or it would cover the voice it answers.
 - Your loudness counts. In the land it doesn't.
+- Glass and voices sing to a finer and a coarser sphere, so the land feels every note as higher or lower than you hear it.
 - Singers aren't quite together, and some choirs have vibrato or vowels. All of that is fixed, not random.
 - Your own voice has none of it. It never glides to a note by itself, and is heard at exactly the pitch you sing. Even the shortest tap is heard for a quarter of a second.
 
-**Three choirs to choose from.** They have the same singers in the same places, and are equally loud.
+**Three choirs.** They have the same singers in the same places, and are equally loud.
 
 | Choir | Number | Overtones | Each overtone, against the one below | Character |
 |---|---|---|---|---|
 | Bells | 0 | The sphere's | 0.72 | The higher overtones bloom when a voice moves, then fade. This is the choir of the [reference test](#reference-test) |
 | Glass | 1 | The sphere's | 0.5 | Purer and slower, with a little vibrato |
 | Voices | 2 | Ordinary: 1, 2, 3, 4, 5 | 0.72 | Vowels and vibrato, like people |
+
+**Each choir has its own kind of world.** It sings to a sphere of its own. *Fineness* says how fine the sphere's patterns are: at 2, a note draws what a note twice as high would draw at 1. The sea's share differs too. Neither can be heard.
+
+| Choir | Fineness | Sea | Its worlds |
+|---|---|---|---|
+| Bells | 1 | 65% | In between, as in the reference test |
+| Glass | 1.6 | 75% | Smaller, broken land with ragged coasts, often islands |
+| Voices | 0.6 | 55% | Broader land with smooth coasts, often continents |
+
+![Three rows of globes, for the choir alone, the lone voice of the listening test and test song 1. The top row shows regular islands for every choir. Below, bells on the left have medium-sized land, glass in the middle has smaller, broken land, and voices on the right have broad land.](choirs.jpg)
+
+*Bells, glass and voices, each seen from two sides. In the top row the choir sings its own theme alone. Below, the same lone voice joins each of them.*
+
+Before this, every choir had the same sphere, and the same lone voice gave nearly the same map with each: in four songs, land and sea agreed on 86% to 94% of the globe. Now they agree on 70% to 79%.
 
 **Two themes.** Theme 1 suits the sphere's overtones, and theme 2 ordinary ones. Theme 0 is the chords of test song 1, and is only for tests. Each has 5 beats of opening and 40 more, and starts from the chord it comes home to. They are written in note names in `engine/src/theme.rs`.
 
@@ -248,7 +265,7 @@ Steps 1.1 and 1.2 rebuild this, so we know the engine behaves like the thing we 
 
 - Patterns ℓ = 1 to 48. Pattern ℓ rings at `r(ℓ) = √(ℓ(ℓ+1)/2)`, in units of 55 Hz.
 - An overtone of frequency `g` (same units), sung from place `s`, moves place `x` by the complex number `Σ c(ℓ) · P(ℓ, s·x)`. `P` is the Legendre polynomial, `s·x` is the cosine of the angle between the places, and `c(ℓ) = √(2ℓ+1) / (r(ℓ)² − g² + i·g·r(ℓ)/22)`. Scale the 48 values of `c` so that `Σ |c(ℓ)|² = 1`.
-- Overtones at or above `r(48) = 34.2929` don't move the land. They still count for harshness.
+- Overtones at or above `r(48) = 34.2929` don't move the land. They still count for harshness. (The engine makes an exception for the lowest overtone of a voice, which then counts as `r(48)`. It never happens in this test.)
 - The globe has 10,242 places. Start from an icosahedron with its corners at (0, ±1, ±φ), (±1, ±φ, 0) and (±φ, 0, ±1), where φ = (1+√5)/2, scaled to length 1. Five times, split every triangle into four by adding the middle of each edge, pushed out to the sphere. Places joined by an edge are neighbours.
 
 ### The choir
@@ -287,7 +304,7 @@ Steps 1.1 and 1.2 rebuild this, so we know the engine behaves like the thing we 
 - Movement at a place, `E`: go through all overtones from the lowest up. Each one not yet used forms a group with all unused ones within 0.6 Hz of it. Add up each group as complex numbers, then sum the squared sizes of the groups.
 - Stillness of a half: `−ln(E / (average of E over all places) + 0.15)`.
 - The height of a place is the sum of its stillness over all halves, shifted and scaled so that all places together average 0 with a standard deviation of 1.
-- The sea covers the lowest 65% of places, so sea level is the 65% quantile. Heights are measured from there, and the sea floor has negative ones.
+- The sea covers the lowest 65% of places (this is the sphere of the bells), so sea level is the 65% quantile. Heights are measured from there, and the sea floor has negative ones.
 - All versions of a song share its chords and places. "Choir alone" sings the same 45 chords without the lone voice, and never turns. In "unanswered", both halves of a sung beat are the landed one.
 
 ### Measures
@@ -343,8 +360,8 @@ All three [choirs](#the-sound) meet all six. `cargo run -p tools -- targets` pri
 | Choir | Symmetry, alone | Symmetry, sung | Songs with larger rivers | How much larger, median | Songs with low ground where you sing | Songs with less coast when low | Random note: median, worst tenth | Harshest note: median, worst tenth |
 |---|---|---|---|---|---|---|---|---|
 | Bells | 0.995 | 0.271 | 48 | 5.4 times | 48 | 47 | 97%, 52% | 81%, 54% |
-| Glass | 0.995 | 0.306 | 48 | 5.5 times | 48 | 47 | 99%, 49% | 83%, 54% |
-| Voices | 0.995 | 0.334 | 48 | 7.9 times | 48 | 47 | 117%, 64% | 84%, 56% |
+| Glass | 0.993 | 0.281 | 48 | 10.6 times | 48 | 45 | 99%, 49% | 83%, 54% |
+| Voices | 0.996 | 0.284 | 48 | 10.4 times | 48 | 48 | 117%, 64% | 84%, 56% |
 
 We also tried the same songs over each choir's own theme, instead of random chords. The land meets targets 1 to 5 with every choir. Target 6 is a near miss with theme 1. The answer removes a median of 72.3% from random notes with bells and 72.1% with glass. From the harshest notes it removes 74.6% with bells and 77.6% with glass. The target is 75% for both kinds. Theme 2 meets all six.
 
@@ -366,7 +383,7 @@ A few searches found neighbours, but nothing that does this:
 
 ## Open questions
 
-1. **Does it sound beautiful?** Nobody has heard it yet, and what we can measure doesn't say. Steps 1.3 and 1.5 decide.
+1. **Does it sound beautiful?** The owner kept all three choirs. Step 1.5 asks people who don't know the project.
 2. **Does the choir move too much?** Four semitones for every note may feel restless, and the choir may keep drifting to the same few smooth chords. It could move only for long or loud notes and just echo the rest, or prefer smaller moves when they are nearly as good.
 3. **Do people hear that the choir is answering them?**
 4. **Do they like that a sea opens where they sing?** They may expect land to rise there. Watch for it in step 1.5.

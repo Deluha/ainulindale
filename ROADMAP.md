@@ -7,7 +7,7 @@ How it works and what has been tested is in the [design document](docs/DESIGN.md
 ## Status
 
 - **Planning finished on 23 December 2026.** Milestone 1 has begun.
-- **Next step:** [1.3, the sound](#milestone-1-one-song-worth-singing-into). It is built, and all three choirs meet the targets. The owner still has to listen and pick one.
+- **Next step:** [1.4, the instrument](#milestone-1-one-song-worth-singing-into).
 
 | Phase | What people get | Milestones |
 |---|---|---|
@@ -51,10 +51,12 @@ The smallest version in which your voice, the choir's answer and the land all wo
   *Done when* the numbers for "choir alone" and "random note, unanswered" come within 3% of the design document's [table](docs/DESIGN.md#results), and one song gives identical bytes on Linux and in a browser.
 - [x] **1.2 The answer.** The choir checks every chord within reach, moves, and echoes your note. The land records both the landing and the answer.\
   *Done when* the rest of that table comes within 3% too, and 10,000 random performances never change or lose a sung note.
-- [ ] **1.3 The sound.** Build the voices, write a theme, and add a command that turns a song into an audio file. Make three different choirs, one of them with ordinary tuning. Make a file of each singing alone, and of each answering a lone voice.\
+- [x] **1.3 The sound.** Build the voices, write a theme, and add a command that turns a song into an audio file. Make three different choirs, one of them with ordinary tuning. Make a file of each singing alone, and of each answering a lone voice.\
   **Owner:** listen on headphones and pick one, or none.\
+  The owner kept all three, and suggested that their worlds differ too.\
   *Done when* one is picked and meets the design document's [targets](docs/DESIGN.md#targets). **If none is beautiful, stop and rework the sound.** Nothing after this can make up for it.
 - [ ] **1.4 The instrument, plainly drawn.** One page with the globe, the theme and your voice. Touch to choose where you sing from and slide to bend the pitch. The land grows as you sing.\
+  Let people choose any of the three choirs.\
   *Done when* a whole song can be sung by touch on a 360-pixel-wide screen and with only a keyboard, the land keeps up with every half-beat without breaking the sound, and replaying a performance gives the same land.
 - [ ] **1.5 In front of people.** Publish it with GitHub Pages, under a plain working title. Measure speed and sound delay on a real Android phone and an iPhone. Then settle the size of the land's grid for good, and run the targets again.\
   **Owner:** turn on GitHub Pages in the repository's settings, run the checks on the phones, then watch five people who don't know the project try it, without helping them.
@@ -170,7 +172,6 @@ The website grows into a place to keep, shape and share your work. Everything fr
 
 | Decision | Needed by | Suggestion |
 |---|---|---|
-| Which choir sounds best, if any | 1.3 | Only your ears can answer this |
 | The public name | 2.4 | "Antiphon", a sung reply from a choir. One search found no app with that name, but check the stores and trademarks. "Ainulindalë" is Tolkien's own title, which is risky in an app store |
 | The repository's name | 2.4 | Keep it, unless the Tolkien Estate's rules on names say otherwise |
 | Web address | 2.4 | Buy a domain. Links and saved songs depend on it, and it lets us change hosting later |
@@ -182,7 +183,7 @@ The website grows into a place to keep, shape and share your work. Everything fr
 
 | Risk | What we do about it |
 |---|---|
-| **It isn't beautiful.** So far we have measured harshness, and nobody has listened | Step 1.3 comes before any interface. Ordinary tuning is a fallback that passed the same tests |
+| **It isn't beautiful.** The owner has chosen the choirs, but nobody else has heard them | The stop at 1.5 asks people who don't know the project. Ordinary tuning is a fallback that passed the same tests |
 | People don't notice the choir answering them | The stop at 1.5 asks exactly that |
 | Phones are too slow for live land | Measured at 1.5, before any link exists. The grid can be made coarser until then |
 | Sound lags or drops on phones | Voices swell in gently, which hides delay. The apps use the phone's own audio |
@@ -219,3 +220,6 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-31 | An answer that is due together with a new chord goes first, and the chord waits half a beat | Otherwise a note sung late in a beat would never be answered |
 | 2026-12-31 | The sphere's theme rests on stacked twelfths and octaves, halved, not on triads | Halved triads are harsh for its voices, and those stacks are the smoothest chords we found |
 | 2026-12-31 | The echo sounds half as loud as the land counts it | At full loudness it would cover the voice it answers |
+| 2026-12-31 | Keep all three choirs, and make each one's worlds different | The owner's choice, for variety |
+| 2026-12-31 | Each choir has a sphere of its own: how fine its patterns are, and how much sea it has | With the same sphere, one song gave nearly the same map with every choir. This way the difference follows from the song and the choir, and the sound stays as it was |
+| 2026-12-31 | The lowest overtone of a voice always moves the land, however high it is | With the finer sphere of the glass choir, notes above about 1,180 Hz left no sea where you sing |
