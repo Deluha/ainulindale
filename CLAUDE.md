@@ -32,7 +32,7 @@ From `web/`:
 
 ```sh
 npm ci
-npm start                     # build the page and show it at http://127.0.0.1:4173
+npm start                     # build the page and show it at http://127.0.0.1:4173. Add ?measure to see how well it keeps up
 npm run check && npm test     # builds the engine first. It sings whole songs in real time, about three minutes. Chromium only; the automatic checks add Firefox and WebKit
 ```
 

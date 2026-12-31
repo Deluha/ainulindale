@@ -7,7 +7,7 @@ How it works and what has been tested is in the [design document](docs/DESIGN.md
 ## Status
 
 - **Planning finished on 23 December 2026.** Milestone 1 has begun.
-- **Next step:** [1.5, in front of people](#milestone-1-one-song-worth-singing-into). It needs the owner.
+- **Next step:** [1.5, in front of people](#milestone-1-one-song-worth-singing-into). Everything the owner doesn't have to do is ready. What is left is in [TESTING.md](docs/TESTING.md).
 
 | Phase | What people get | Milestones |
 |---|---|---|
@@ -59,7 +59,7 @@ The smallest version in which your voice, the choir's answer and the land all wo
   Let people choose any of the three choirs.\
   *Done when* a whole song can be sung by touch on a 360-pixel-wide screen and with only a keyboard, the land keeps up with every half-beat without breaking the sound, and replaying a performance gives the same land.
 - [ ] **1.5 In front of people.** Publish it with GitHub Pages, under a plain working title. Measure speed and sound delay on a real Android phone and an iPhone. Then settle the size of the land's grid for good, and run the targets again.\
-  **Owner:** turn on GitHub Pages in the repository's settings, run the checks on the phones, then watch five people who don't know the project try it, without helping them.
+  **Owner:** turn on GitHub Pages in the repository's settings, run the checks on the phones, then watch five people who don't know the project try it, without helping them. [TESTING.md](docs/TESTING.md) has a checklist for both.
 
 **Stop and decide here.** Carry on only if at least three of the five start a second song without being asked, can say in their own words that the choir changed because of them, and like how it sounds. If not, rework the sound, the timing of the answer or the controls, and test again.
 
@@ -231,3 +231,6 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-31 | The browser must do several sums at once (SIMD) | The sound needs about a quarter of the time that way, and the results are the same |
 | 2026-12-31 | At most four notes' worth of singers echo at once, and always at least four singers for each line | Someone who taps fast brought in more voices than a device can sing. The listening files stay exactly the same |
 | 2026-12-31 | The page measures how well the sound keeps up | The song's own clock doesn't show gaps in the sound. Step 1.5 can read the same numbers on a phone |
+| 2026-12-31 | The working title is "Sing a world" | It says what you do. The real name is settled in step 2.4 |
+| 2026-12-31 | Publish only what has passed the checks, with each release's files in a folder of their own | A browser that still has some old files could otherwise mix them with a new engine |
+| 2026-12-31 | `?measure` shows the measurements on the screen, and checks the test song's land | Phones have no console, and this shows early whether real phones make the same land |

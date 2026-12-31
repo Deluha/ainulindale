@@ -12,13 +12,14 @@
       content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src data:; base-uri 'none'; form-action 'none'"
     />
     <link rel="icon" href="data:," />
-    <link rel="stylesheet" href="style.css" />
-    <script type="module" src="main.js"></script>
+    <link rel="stylesheet" href="release/style.css" />
+    <script defer src="release/main.js"></script>
   </head>
   <body>
     <canvas id="globe" tabindex="-1" role="application" aria-label="The globe. Hold Space to sing. Arrow keys choose where."></canvas>
-    <p id="hint" role="status"></p>
-    <form id="start">
+    <!-- The script takes these words away. -->
+    <p id="hint" role="status">Still loading. If this stays, reload the page</p>
+    <form id="start" hidden>
       <button id="begin">Touch to begin</button>
       <fieldset>
         <legend>Choir</legend>

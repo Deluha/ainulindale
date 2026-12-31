@@ -33,6 +33,8 @@ export type ToSinger =
 
 export type FromSinger =
   | { kind: "progress"; run: number; phase: Phase; tick: number; health: Health }
+  /** The first block of a note is being made, at this time by the real clock. */
+  | { kind: "pressed"; run: number; finger: number; time: number }
   /** The song is over. This is all of it, how many beats came before its close, and the
    * number of its last news. */
   | { kind: "over"; run: number; song: Uint8Array; beats: number; news: number };
@@ -41,6 +43,8 @@ export type FromSinger =
 export interface Health {
   /** The share of its time that it needed, from 0 to 1. */
   load: number;
+  /** The same share in its busiest second. */
+  busiest: number;
   /** The most seconds that the sound fell behind the real clock. */
   behind: number;
   /** How often it fell behind by more than a tenth of a second, which can be heard. */
