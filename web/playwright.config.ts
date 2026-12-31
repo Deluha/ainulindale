@@ -26,5 +26,10 @@ export default defineConfig({
     url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,
   },
-  projects: browsers.map((browserName) => ({ name: browserName, use: { browserName, launchOptions: options[browserName] } })),
+  projects: browsers.map((browserName) => ({
+    name: browserName,
+    use: { browserName, launchOptions: options[browserName] },
+    // One Firefox window would cover another, and a covered window stops drawing.
+    workers: browserName === "firefox" ? 1 : undefined,
+  })),
 });
