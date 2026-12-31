@@ -2,13 +2,16 @@
 
 use alloc::vec::Vec;
 
-use crate::vector::{Rotation, Vector, unit};
+use crate::vector::{Rotation, Vector, dot, unit};
 
 pub const PARTS: usize = 4;
 pub const OVERTONES: usize = 5;
 
 /// Pitch 0 sounds at this many hertz.
 pub const BASE_HERTZ: f64 = 55.0;
+
+/// The echo fades with distance from the lone voice. Higher means faster.
+const ECHO_FOCUS: f64 = 2.2;
 
 /// One pitch for each part, in cents above 55 Hz, from the lowest part up.
 pub type Chord = [f64; PARTS];
@@ -27,6 +30,8 @@ pub struct Choir {
     /// same part, and we keep only one of each such pair.
     pub parts: [Vec<Vector>; PARTS],
     pub overtones: [Overtone; OVERTONES],
+    /// How far below the lone note the choir sings its second echo, in cents.
+    pub echo_below: f64,
 }
 
 impl Choir {
@@ -57,6 +62,7 @@ impl Choir {
                 loudness *= 0.72;
                 overtone
             }),
+            echo_below: 951.0,
         }
     }
 
@@ -64,6 +70,26 @@ impl Choir {
     /// of the choir's symmetry.
     pub fn place_of_voice() -> Vector {
         unit([1.0, 2.0, 3.0])
+    }
+
+    /// How loudly the singers of a part echo the lone voice. The first of each pair is for
+    /// the singer in `parts`, and the second for the one standing opposite. The squares of
+    /// all of a part's shares add up to 1, as they do for its own notes.
+    pub fn echo_shares(&self, part: usize) -> Vec<[f64; 2]> {
+        // The choir turns as a whole, so the angles to the voice are always the same.
+        let voice = Choir::place_of_voice();
+        let loudness = |cosine: f64| libm::exp(ECHO_FOCUS * (cosine - 1.0));
+        let mut shares: Vec<[f64; 2]> = self.parts[part]
+            .iter()
+            .map(|&singer| dot(singer, voice))
+            .map(|cosine| [loudness(cosine), loudness(-cosine)])
+            .collect();
+        let squares: f64 = shares.iter().flatten().map(|share| share * share).sum();
+        let length = libm::sqrt(squares);
+        for share in shares.iter_mut().flatten() {
+            *share /= length;
+        }
+        shares
     }
 
     /// How the whole choir turns to face a voice.

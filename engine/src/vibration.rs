@@ -7,13 +7,13 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::choir::{BASE_HERTZ, Choir, Chord, PARTS, frequency};
+use crate::answer::{Singers, Voice};
+use crate::choir::{BASE_HERTZ, Choir, OVERTONES, Overtone, PARTS, frequency};
 use crate::globe::Globe;
 use crate::vector::{Rotation, Vector, dot};
 
 const PATTERNS: usize = 48;
-/// Opposite singers cancel each other's odd patterns, so a part has only the even ones.
-const EVEN_PATTERNS: usize = PATTERNS / 2;
+const HALF: usize = PATTERNS / 2;
 
 /// How sharply the sphere rings. Higher means that fewer patterns answer a note.
 const SHARPNESS: f64 = 22.0;
@@ -21,37 +21,49 @@ const SHARPNESS: f64 = 22.0;
 const TOGETHER_HERTZ: f64 = 0.6;
 /// Keeps the stillest places from standing out without limit.
 const SOFTENING: f64 = 0.15;
-/// The loudness of the lone voice, where every part of the choir has 1.
-pub const VOICE_LOUDNESS: f64 = 2.0;
 
 /// Stillness is kept in whole steps of this size. Adding whole numbers gives the same
 /// total in any order, and a note can be taken away again without a trace.
 pub const STEPS_PER_UNIT: f64 = (1 << 20) as f64;
 
-/// Places are worked through in blocks that fit the processor's nearest memory.
+/// Places are worked through in blocks that fit the processor's nearest memory. The last
+/// block is filled up with zeros, and what comes out for those is never used.
 const BLOCK: usize = 256;
+type Block = [f64; BLOCK];
+
+/// The shapes of some patterns, already added up over everyone who sings together.
+struct Shapes {
+    /// The first pattern, and how many patterns lie from one row to the next.
+    first: usize,
+    step: usize,
+    /// Every pattern's shape in the first block of places, then in the second, and so on.
+    rows: Vec<Block>,
+}
+
+impl Shapes {
+    fn patterns(&self) -> usize {
+        (PATTERNS - self.first) / self.step + 1
+    }
+}
 
 /// The shapes of all patterns, for a choir that faces one way. This is most of the work
 /// and doesn't depend on pitch, so one stance serves every note from the same place.
 pub struct Stance {
-    overtones: [crate::choir::Overtone; crate::choir::OVERTONES],
+    overtones: [Overtone; OVERTONES],
     places: usize,
-    /// For each part, one row over all places for each even pattern.
-    parts: [Vec<f64>; PARTS],
-    /// The same for the lone voice, for every pattern. Empty while the choir is alone.
-    voice: Vec<f64>,
-}
-
-#[derive(Clone, Copy)]
-enum Source {
-    Part(usize),
-    Voice,
+    /// Opposite singers of a part cancel each other's odd patterns when they are equally
+    /// loud, so a part has only the even ones.
+    parts: [Shapes; PARTS],
+    /// In the echo they aren't equally loud, so it has both. All parts echo the same
+    /// notes, so they share their rows. Missing while the choir is alone.
+    echo: Option<[Shapes; 2]>,
+    lone: Option<Shapes>,
 }
 
 /// One overtone of one voice.
 struct Sounding {
     hertz: f64,
-    source: Source,
+    singers: Singers,
     /// How strongly it sets off each pattern: real and imaginary parts.
     response: [(f64, f64); PATTERNS],
 }
@@ -59,64 +71,124 @@ struct Sounding {
 impl Stance {
     /// The choir on its own, not turned.
     pub fn alone(globe: &Globe, choir: &Choir) -> Stance {
-        Stance::new(globe, choir, Rotation::NONE, None)
+        Stance::new(globe, choir, None)
     }
 
     /// The choir turned to face a lone voice.
     pub fn facing(globe: &Globe, choir: &Choir, voice: Vector) -> Stance {
-        Stance::new(globe, choir, Choir::facing(voice), Some(voice))
+        Stance::new(globe, choir, Some(voice))
     }
 
-    fn new(globe: &Globe, choir: &Choir, turn: Rotation, voice: Option<Vector>) -> Stance {
-        let parts = core::array::from_fn(|part| {
-            let pairs = &choir.parts[part];
-            let singers = 2.0 * pairs.len() as f64;
-            let share = 2.0 / libm::sqrt(singers);
-            let mut rows = vec![0.0; EVEN_PATTERNS * globe.places.len()];
-            for &singer in pairs {
-                add_even_patterns(&mut rows, &globe.places, turn.turn(singer), share);
+    fn new(globe: &Globe, choir: &Choir, voice: Option<Vector>) -> Stance {
+        let turn = voice.map_or(Rotation::NONE, Choir::facing);
+        let blocks: Vec<[Block; 3]> = globe.places.chunks(BLOCK).map(columns).collect();
+        let empty = |first, step| {
+            let mut shapes = Shapes {
+                first,
+                step,
+                rows: Vec::new(),
+            };
+            shapes.rows = vec![[0.0; BLOCK]; shapes.patterns() * blocks.len()];
+            shapes
+        };
+        let (from_odd, from_even) = (steps(1), steps(2));
+
+        let mut parts: [Shapes; PARTS] = core::array::from_fn(|_| empty(2, 2));
+        let mut echo = voice.map(|_| [empty(2, 2), empty(1, 2)]);
+        for (part, own) in parts.iter_mut().enumerate() {
+            let singers = choir.parts[part].iter().map(|&singer| turn.turn(singer));
+            let share = 2.0 / libm::sqrt(2.0 * choir.parts[part].len() as f64);
+            let own = blocks
+                .iter()
+                .zip(own.rows.as_chunks_mut::<HALF>().0.iter_mut());
+            match &mut echo {
+                // The lowest part doesn't echo.
+                Some([even, odd]) if part > 0 => {
+                    let shares = choir.echo_shares(part);
+                    let singers: Vec<_> = singers.zip(shares).collect();
+                    let echo = even.rows.as_chunks_mut::<HALF>().0.iter_mut();
+                    let echo = echo.zip(odd.rows.as_chunks_mut::<HALF>().0.iter_mut());
+                    for ((places, own), (even, odd)) in own.zip(echo) {
+                        for &(singer, [near, far]) in &singers {
+                            let t = cosines(places, singer);
+                            let own = (&mut *own, share);
+                            let even = (&mut *even, near + far);
+                            add_every_other_pattern(&from_even, &t, &mut [own, even]);
+                            let odd = (&mut *odd, near - far);
+                            add_every_other_pattern(&from_odd, &t, &mut [odd]);
+                        }
+                    }
+                }
+                _ => {
+                    let singers: Vec<_> = singers.collect();
+                    for (places, own) in own {
+                        for &singer in &singers {
+                            let t = cosines(places, singer);
+                            add_every_other_pattern(&from_even, &t, &mut [(&mut *own, share)]);
+                        }
+                    }
+                }
             }
-            rows
+        }
+
+        let lone = voice.map(|voice| {
+            let mut lone = empty(1, 1);
+            for (places, rows) in blocks
+                .iter()
+                .zip(lone.rows.as_chunks_mut::<PATTERNS>().0.iter_mut())
+            {
+                all_patterns(&cosines(places, voice), rows);
+            }
+            lone
         });
-        let voice = voice.map_or(Vec::new(), |voice| all_patterns(&globe.places, voice));
         Stance {
             overtones: choir.overtones,
             places: globe.places.len(),
             parts,
-            voice,
+            echo,
+            lone,
         }
     }
 
-    /// The stillness of every place, in whole steps, while the choir sings a chord.
-    /// `voice` is the pitch of the lone voice, and is ignored if the choir is alone.
-    pub fn stillness(&self, chord: &Chord, voice: Option<f64>) -> Vec<i32> {
+    fn shapes(&self, singers: Singers) -> &[Shapes] {
+        const TURNED: &str = "a lone voice needs a choir that faces it";
+        match singers {
+            Singers::Part(part) => core::slice::from_ref(&self.parts[part]),
+            Singers::Echo => self.echo.as_ref().expect(TURNED),
+            Singers::Lone => core::slice::from_ref(self.lone.as_ref().expect(TURNED)),
+        }
+    }
+
+    /// The stillness of every place, in whole steps, while these voices sound.
+    ///
+    /// Panics if there is a lone voice or an echo, but the choir faces nobody.
+    pub fn stillness(&self, voices: &[Voice]) -> Vec<i32> {
         let to_steps = |s: &f64| libm::round(s * STEPS_PER_UNIT) as i32;
-        let stillness = self.unrounded_stillness(chord, voice);
-        stillness.iter().map(to_steps).collect()
+        self.unrounded_stillness(voices)
+            .iter()
+            .map(to_steps)
+            .collect()
     }
 
     /// The same before it is rounded. Rounding hides small differences between devices,
     /// so the tests that look for them compare this too.
-    pub fn unrounded_stillness(&self, chord: &Chord, voice: Option<f64>) -> Vec<f64> {
+    pub fn unrounded_stillness(&self, voices: &[Voice]) -> Vec<f64> {
         let mut soundings = Vec::new();
-        for (part, &pitch) in chord.iter().enumerate() {
-            self.sound(&mut soundings, Source::Part(part), pitch, 1.0);
-        }
-        if let Some(pitch) = voice.filter(|_| !self.voice.is_empty()) {
-            self.sound(&mut soundings, Source::Voice, pitch, VOICE_LOUDNESS);
+        for voice in voices {
+            self.sound(&mut soundings, voice);
         }
         to_stillness(self.movement(&group(soundings)))
     }
 
     /// Adds the overtones of one voice, leaving out those too high to move the land.
-    fn sound(&self, soundings: &mut Vec<Sounding>, source: Source, pitch: f64, loudness: f64) {
+    fn sound(&self, soundings: &mut Vec<Sounding>, voice: &Voice) {
         for overtone in &self.overtones {
-            let g = frequency(pitch) * overtone.ratio;
+            let g = frequency(voice.pitch) * overtone.ratio;
             if g < natural_pitch(PATTERNS) {
                 soundings.push(Sounding {
                     hertz: BASE_HERTZ * g,
-                    source,
-                    response: response(g, loudness * overtone.loudness),
+                    singers: voice.singers,
+                    response: response(g, voice.loudness * overtone.loudness),
                 });
             }
         }
@@ -126,38 +198,21 @@ impl Stance {
     fn movement(&self, groups: &[Vec<Sounding>]) -> Vec<f64> {
         let mut movement = vec![0.0; self.places];
         for (block, movement) in movement.chunks_mut(BLOCK).enumerate() {
-            let first = block * BLOCK;
-            let size = movement.len();
             for group in groups {
                 let (mut real, mut imaginary) = ([0.0; BLOCK], [0.0; BLOCK]);
-                let (real, imaginary) = (&mut real[..size], &mut imaginary[..size]);
                 for sounding in group {
-                    let mut add = |row: &[f64], (re, im): (f64, f64)| {
-                        for ((r, i), &shape) in real.iter_mut().zip(imaginary.iter_mut()).zip(row) {
-                            *r += re * shape;
-                            *i += im * shape;
-                        }
-                    };
-                    let row = |rows: &'_ [f64], n: usize| -> core::ops::Range<usize> {
-                        debug_assert!(rows.len() >= (n + 1) * self.places);
-                        n * self.places + first..n * self.places + first + size
-                    };
-                    match sounding.source {
-                        Source::Part(part) => {
-                            let rows = &self.parts[part];
-                            for n in 0..EVEN_PATTERNS {
-                                add(&rows[row(rows, n)], sounding.response[2 * n + 1]);
-                            }
-                        }
-                        Source::Voice => {
-                            let rows = &self.voice;
-                            for n in 0..PATTERNS {
-                                add(&rows[row(rows, n)], sounding.response[n]);
+                    for shapes in self.shapes(sounding.singers) {
+                        let responses = sounding.response[shapes.first - 1..].iter();
+                        let rows = &shapes.rows[block * shapes.patterns()..][..shapes.patterns()];
+                        for (row, &(re, im)) in rows.iter().zip(responses.step_by(shapes.step)) {
+                            for i in 0..BLOCK {
+                                real[i] += re * row[i];
+                                imaginary[i] += im * row[i];
                             }
                         }
                     }
                 }
-                for ((m, r), i) in movement.iter_mut().zip(real.iter()).zip(imaginary.iter()) {
+                for ((m, r), i) in movement.iter_mut().zip(&real).zip(&imaginary) {
                     *m += r * r + i * i;
                 }
             }
@@ -215,58 +270,90 @@ fn to_stillness(mut movement: Vec<f64>) -> Vec<f64> {
     movement
 }
 
-/// One row over all places for each pattern, seen from `source`.
-fn all_patterns(places: &[Vector], source: Vector) -> Vec<f64> {
-    let count = places.len();
-    let cosines: Vec<f64> = places.iter().map(|&place| dot(source, place)).collect();
-    let mut rows = vec![0.0; PATTERNS * count];
-    rows[..count].copy_from_slice(&cosines);
-    let mut before = vec![1.0; count];
-    for n in 1..PATTERNS {
-        // l P(l) = (2l - 1) t P(l-1) - (l - 1) P(l-2)
-        let l = (n + 1) as f64;
-        let (a, b) = ((2.0 * l - 1.0) / l, (l - 1.0) / l);
-        let (done, rest) = rows.split_at_mut(n * count);
-        let last = &done[(n - 1) * count..];
-        for i in 0..count {
-            rest[i] = a * cosines[i] * last[i] - b * before[i];
+/// Up to one block of places, as all their x, then all y, then all z.
+fn columns(places: &[Vector]) -> [Block; 3] {
+    let mut columns = [[0.0; BLOCK]; 3];
+    for (i, place) in places.iter().enumerate() {
+        for (column, &x) in columns.iter_mut().zip(place) {
+            column[i] = x;
         }
-        before.copy_from_slice(last);
     }
-    rows
+    columns
 }
 
-/// Adds `share` times each even pattern, seen from `source`, to the rows of a part.
-fn add_even_patterns(rows: &mut [f64], places: &[Vector], source: Vector, share: f64) {
-    // The usual step from one Legendre polynomial to the next, taken twice:
-    // P(l+2) = scale * ((t^2 - shift) P(l) - drop P(l-2))
-    let steps: [(f64, f64, f64); EVEN_PATTERNS] = core::array::from_fn(|n| {
-        let l = 2.0 * n as f64;
+/// The cosines of the angles from `source` to a block of places.
+fn cosines([x, y, z]: &[Block; 3], source: Vector) -> Block {
+    core::array::from_fn(|i| dot(source, [x[i], y[i], z[i]]))
+}
+
+/// Writes one row for each pattern, seen from a source at these angles.
+fn all_patterns(cosines: &Block, rows: &mut [Block; PATTERNS]) {
+    let mut before = [1.0; BLOCK];
+    let mut now = *cosines;
+    for (n, row) in rows.iter_mut().enumerate() {
+        *row = now;
+        // l P(l) = (2l - 1) t P(l-1) - (l - 1) P(l-2)
+        let l = (n + 2) as f64;
+        let (a, b) = ((2.0 * l - 1.0) / l, (l - 1.0) / l);
+        for i in 0..BLOCK {
+            let next = a * cosines[i] * now[i] - b * before[i];
+            before[i] = now[i];
+            now[i] = next;
+        }
+    }
+}
+
+/// The usual step from one Legendre polynomial to the next, taken twice.
+struct Step {
+    /// The pattern the step starts from.
+    from: usize,
+    scale: f64,
+    shift: f64,
+    drop: f64,
+}
+
+/// The steps through every other pattern, starting with 1 or 2. Each one is
+/// `P(l+2) = scale * ((t^2 - shift) P(l) - drop P(l-2))`.
+fn steps(first: usize) -> [Step; HALF] {
+    core::array::from_fn(|n| {
+        let from = first + 2 * n;
+        let l = from as f64;
         let above = (2.0 * l + 1.0) * (2.0 * l + 3.0);
         let below = (2.0 * l + 1.0) * (2.0 * l - 1.0);
-        (
-            above / ((l + 1.0) * (l + 2.0)),
-            (l + 1.0) * (l + 1.0) / above + l * l / below,
-            l * (l - 1.0) / below,
-        )
-    });
-    let count = places.len();
-    for (block, places) in places.chunks(BLOCK).enumerate() {
-        let first = block * BLOCK;
-        let mut squares = [0.0; BLOCK];
-        for (square, &place) in squares.iter_mut().zip(places) {
-            let cosine = dot(source, place);
-            *square = cosine * cosine;
+        Step {
+            from,
+            scale: above / ((l + 1.0) * (l + 2.0)),
+            shift: (l + 1.0) * (l + 1.0) / above + l * l / below,
+            drop: l * (l - 1.0) / below,
         }
-        let (mut before, mut now) = ([0.0; BLOCK], [1.0; BLOCK]);
-        for (n, (scale, shift, drop)) in steps.into_iter().enumerate() {
-            let row = &mut rows[n * count + first..][..places.len()];
-            for i in 0..places.len() {
-                let next = scale * ((squares[i] - shift) * now[i] - drop * before[i]);
-                before[i] = now[i];
-                now[i] = next;
-                row[i] += share * next;
+    })
+}
+
+/// Works out every other pattern, seen from a source at these angles, and adds it to the
+/// rows of each target, times the target's share.
+fn add_every_other_pattern(
+    steps: &[Step; HALF],
+    cosines: &Block,
+    targets: &mut [(&mut [Block; HALF], f64)],
+) {
+    let squares = cosines.map(|t| t * t);
+    // Pattern 0 is 1 everywhere. Before pattern 1 there is nothing to drop.
+    let mut before = [1.0; BLOCK];
+    let mut now = if steps[0].from == 1 {
+        *cosines
+    } else {
+        squares.map(|square| 1.5 * square - 0.5)
+    };
+    for (n, step) in steps.iter().enumerate() {
+        for (rows, share) in targets.iter_mut() {
+            for (sum, shape) in rows[n].iter_mut().zip(&now) {
+                *sum += *share * shape;
             }
+        }
+        for i in 0..BLOCK {
+            let next = step.scale * ((squares[i] - step.shift) * now[i] - step.drop * before[i]);
+            before[i] = now[i];
+            now[i] = next;
         }
     }
 }

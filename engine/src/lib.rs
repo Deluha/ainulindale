@@ -10,8 +10,10 @@
 
 extern crate alloc;
 
+pub mod answer;
 pub mod choir;
 pub mod globe;
+pub mod harshness;
 pub mod land;
 pub mod moments;
 pub mod song;

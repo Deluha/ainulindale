@@ -7,7 +7,7 @@ How it works and what has been tested is in the [design document](docs/DESIGN.md
 ## Status
 
 - **Planning finished on 23 December 2026.** Milestone 1 has begun.
-- **Next step:** [1.2, the answer](#milestone-1-one-song-worth-singing-into).
+- **Next step:** [1.3, the sound](#milestone-1-one-song-worth-singing-into).
 
 | Phase | What people get | Milestones |
 |---|---|---|
@@ -49,7 +49,7 @@ The smallest version in which your voice, the choir's answer and the land all wo
 
 - [x] **1.1 The land.** Set up the project, its tests and automatic checks. Build the song format, the choir that turns to face you, and the land rule. Add a command that turns a song file into a picture.\
   *Done when* the numbers for "choir alone" and "random note, unanswered" come within 3% of the design document's [table](docs/DESIGN.md#results), and one song gives identical bytes on Linux and in a browser.
-- [ ] **1.2 The answer.** The choir checks every chord within reach, moves, and echoes your note. The land records both the landing and the answer.\
+- [x] **1.2 The answer.** The choir checks every chord within reach, moves, and echoes your note. The land records both the landing and the answer.\
   *Done when* the rest of that table comes within 3% too, and 10,000 random performances never change or lose a sung note.
 - [ ] **1.3 The sound.** Build the voices, write a theme, and add a command that turns a song into an audio file. Make three different choirs, one of them with ordinary tuning. Make a file of each singing alone, and of each answering a lone voice.\
   **Owner:** listen on headphones and pick one, or none.\
@@ -212,3 +212,5 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-31 | Cut notes at the song's half-beats, and count each piece at its starting pitch | One rule covers held and sliding notes, and it fits a choir that answers on the half-beat |
 | 2026-12-31 | Count time in ticks, 240 to a beat | The tempo can still change without changing any land |
 | 2026-12-31 | Loudness is heard but doesn't shape the land | The design says a note's effect depends only on its pitch, place, length and chord |
+| 2026-12-31 | List every voice in the air first, then work out the land from that list | The land and the sound can share one list, so what you hear is what shapes the land. The tests check the list, so they know a sung note always gets through |
+| 2026-12-31 | If two answers are equally smooth, the first one tried wins | The choice must be the same on every device |
