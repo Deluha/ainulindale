@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Sing a world</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Sing a world into being. You can't ruin it." />
+    <meta name="theme-color" content="#05060e" />
+    <!-- Nothing is loaded from other sites, and nothing is sent anywhere. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <canvas id="globe" tabindex="-1" role="application" aria-label="The globe. Hold Space to sing. Arrow keys choose where."></canvas>
+    <p id="hint" role="status"></p>
+    <form id="start">
+      <button id="begin">Touch to begin</button>
+      <fieldset>
+        <legend>Choir</legend>
+        <label><input type="radio" name="choir" value="0" checked /><span>Bells</span></label>
+        <label><input type="radio" name="choir" value="1" /><span>Glass</span></label>
+        <label><input type="radio" name="choir" value="2" /><span>Voices</span></label>
+      </fieldset>
+    </form>
+    <div id="buttons">
+      <button id="finish" type="button" hidden>Finish</button>
+      <button id="again" type="button" hidden>Hear it again</button>
+      <button id="another" type="button" hidden>Sing another</button>
+    </div>
+    <noscript>This page needs JavaScript to sing.</noscript>
+  </body>
+</html>

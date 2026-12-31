@@ -93,6 +93,11 @@ const BLOOM: f64 = 1.3;
 const SHORTEST: f64 = 0.25;
 /// The echo reaches the farthest singer this many seconds after the nearest.
 const ECHO_SPREADS: f64 = 0.5;
+/// If this many singers are echoing already, only the nearest ones take up the next note.
+/// Nobody can hear that many apart, and the device has to keep up when someone taps fast.
+const MOST_ECHOING: usize = 544;
+/// But at least this many always do.
+const FEWEST_ECHOING: usize = 4;
 /// Singers of a part don't move at quite the same time. In seconds.
 const LATENESS: f64 = 0.12;
 /// Quieter than this is silence.
@@ -127,6 +132,8 @@ pub struct Sound {
     overtones: [Overtone; OVERTONES],
     manner: Manner,
     parts: [Part; PARTS],
+    /// All singers who echo, from the loudest to the softest.
+    echoing: Vec<Singer>,
     strands: Vec<Strand>,
     room: Room,
     /// Seconds since the start.
@@ -206,11 +213,18 @@ struct Wave {
 impl Sound {
     /// `rate` is the number of samples in a second.
     pub fn new(choir: &Choir, rate: f64) -> Sound {
+        let parts = core::array::from_fn(|part| Part::new(choir, part));
+        let echoing = parts
+            .iter()
+            .flat_map(|part: &Part| part.echo.iter().copied());
+        let mut echoing: Vec<Singer> = echoing.collect();
+        echoing.sort_by(|a, b| b.share.total_cmp(&a.share));
         Sound {
             rate,
             overtones: choir.overtones,
             manner: choir.manner,
-            parts: core::array::from_fn(|part| Part::new(choir, part)),
+            parts,
+            echoing,
             strands: Vec::new(),
             room: Room::new(rate),
             time: 0.0,
@@ -243,6 +257,9 @@ impl Sound {
     }
 
     fn join(&mut self, line: Line, voice: Voice) {
+        let echoes = |line| matches!(line, Line::Echo(_) | Line::LowerEcho(_));
+        let busy = self.strands.iter().filter(|s| echoes(s.line)).count();
+        let free = MOST_ECHOING.saturating_sub(busy).max(FEWEST_ECHOING);
         let mut join = |singer: Singer| {
             self.count += 1;
             self.strands
@@ -250,6 +267,19 @@ impl Sound {
         };
         match voice.singers {
             Singers::Part(part) => self.parts[part].sing.iter().for_each(|&s| join(s)),
+            Singers::Echo if free < self.echoing.len() => {
+                // Together they are as loud as all of them would be.
+                let power =
+                    |singers: &[Singer]| singers.iter().map(|s| s.share * s.share).sum::<f64>();
+                let few = &self.echoing[..free];
+                let louder = libm::sqrt(power(&self.echoing) / power(few));
+                few.iter().for_each(|&singer| {
+                    join(Singer {
+                        share: louder * singer.share,
+                        ..singer
+                    })
+                });
+            }
             Singers::Echo => {
                 let echoing = self.parts.iter().flat_map(|part| &part.echo);
                 echoing.for_each(|&s| join(s));
@@ -525,7 +555,7 @@ fn ears(loudness: f64, hertz: f64, side: f64) -> [f64; 4] {
     let shade = side * (0.3 + 0.5 * high / (1.0 + high));
     // Sound takes about 0.66 milliseconds from ear to ear.
     let angle = PI * hertz * 0.000_66 * side;
-    let (sin, cos) = (libm::sin(angle), libm::cos(angle));
+    let (sin, cos) = libm::sincos(angle);
     // Close to the square root of `(1 + x) / 2`, so the two ears together stay as loud.
     let ear = |x: f64| {
         loudness * core::f64::consts::FRAC_1_SQRT_2 * (1.0 + x * (0.5 - x * (0.125 - 0.0625 * x)))
@@ -580,7 +610,7 @@ impl Waves {
         for (row, x) in self.point.iter_mut().zip(wave.point) {
             row[lane] = x;
         }
-        let (mut cos, mut sin) = (libm::cos(angle), libm::sin(angle));
+        let (mut sin, mut cos) = libm::sincos(angle);
         for (row, x) in self.turn.iter_mut().zip([cos, sin]) {
             row[lane] = x as f32;
         }
@@ -669,5 +699,29 @@ mod tests {
             (20..=30).contains(&(left_at - right_at)),
             "{left_at} {right_at}"
         );
+    }
+
+    /// Someone who drums on the globe mustn't bring in more voices than a device can sing.
+    #[test]
+    fn many_echoes_share_a_bounded_number_of_singers() {
+        let choir = Choir::reference();
+        let mut sound = Sound::new(&choir, 48_000.0);
+        let lines: Vec<(Line, Voice)> = (0..20)
+            .flat_map(|note| {
+                let [echo, lower] = choir.echo(2000.0 + 50.0 * note as f64);
+                [(Line::Echo(note), echo), (Line::LowerEcho(note), lower)]
+            })
+            .collect();
+        sound.sing(&lines);
+        assert!(sound.strands.len() <= MOST_ECHOING + lines.len() * FEWEST_ECHOING);
+        let power = |line: Line| -> f64 {
+            let strands = sound.strands.iter().filter(|s| s.line == line);
+            strands.map(|s| s.singer.share * s.singer.share).sum()
+        };
+        // Every note is echoed, and as loudly as the first.
+        let first = power(lines[0].0);
+        for (line, _) in lines {
+            assert!((power(line) / first - 1.0).abs() < 1e-9);
+        }
     }
 }

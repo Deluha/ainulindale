@@ -7,7 +7,7 @@ How it works and what has been tested is in the [design document](docs/DESIGN.md
 ## Status
 
 - **Planning finished on 23 December 2026.** Milestone 1 has begun.
-- **Next step:** [1.4, the instrument](#milestone-1-one-song-worth-singing-into).
+- **Next step:** [1.5, in front of people](#milestone-1-one-song-worth-singing-into). It needs the owner.
 
 | Phase | What people get | Milestones |
 |---|---|---|
@@ -55,7 +55,7 @@ The smallest version in which your voice, the choir's answer and the land all wo
   **Owner:** listen on headphones and pick one, or none.\
   The owner kept all three, and suggested that their worlds differ too.\
   *Done when* one is picked and meets the design document's [targets](docs/DESIGN.md#targets). **If none is beautiful, stop and rework the sound.** Nothing after this can make up for it.
-- [ ] **1.4 The instrument, plainly drawn.** One page with the globe, the theme and your voice. Touch to choose where you sing from and slide to bend the pitch. The land grows as you sing.\
+- [x] **1.4 The instrument, plainly drawn.** One page with the globe, the theme and your voice. Touch to choose where you sing from and slide to bend the pitch. The land grows as you sing.\
   Let people choose any of the three choirs.\
   *Done when* a whole song can be sung by touch on a 360-pixel-wide screen and with only a keyboard, the land keeps up with every half-beat without breaking the sound, and replaying a performance gives the same land.
 - [ ] **1.5 In front of people.** Publish it with GitHub Pages, under a plain working title. Measure speed and sound delay on a real Android phone and an iPhone. Then settle the size of the land's grid for good, and run the targets again.\
@@ -223,3 +223,11 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-31 | Keep all three choirs, and make each one's worlds different | The owner's choice, for variety |
 | 2026-12-31 | Each choir has a sphere of its own: how fine its patterns are, and how much sea it has | With the same sphere, one song gave nearly the same map with every choir. This way the difference follows from the song and the choir, and the sound stays as it was |
 | 2026-12-31 | The lowest overtone of a voice always moves the land, however high it is | With the finer sphere of the glass choir, notes above about 1,180 Hz left no sea where you sing |
+| 2026-12-31 | The land is always the land of the song so far, and only the difference is worked out | So the finished land doesn't depend on how it got there, and a slow device can skip steps without changing it |
+| 2026-12-31 | The choir's answers are worked out away from the sound. If one is late, the choir moves late | Finding one takes longer than a block of sound lasts. The land never depends on it |
+| 2026-12-31 | A song never closes on a note. Once its time is up, it waits for a rest | Cutting someone off would break the first promise |
+| 2026-12-31 | You can sing before the theme is over | A sung note is never blocked |
+| 2026-12-31 | A slide is kept in steps of a twentieth of a second | The song then holds what was heard, and a second of sliding takes about 60 bytes |
+| 2026-12-31 | The browser must do several sums at once (SIMD) | The sound needs about a quarter of the time that way, and the results are the same |
+| 2026-12-31 | At most four notes' worth of singers echo at once, and always at least four singers for each line | Someone who taps fast brought in more voices than a device can sing. The listening files stay exactly the same |
+| 2026-12-31 | The page measures how well the sound keeps up | The song's own clock doesn't show gaps in the sound. Step 1.5 can read the same numbers on a phone |

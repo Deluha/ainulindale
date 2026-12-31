@@ -16,13 +16,19 @@ The project is loosely inspired by the Ainulindalë, where music makes the world
 
 ## A song from start to finish
 
-1. **Dark.** One touch starts the sound.
+1. **Dark.** You choose a choir, and one touch starts the sound.
 2. **Theme**, about 10 seconds. The choir sings alone and the crystal world forms.
-3. **Your voice**, about 80 seconds. Touch the globe to choose where you sing from, and slide to bend the pitch. A new touch starts at the pitch you left off at. A keyboard works too, and later your real voice. The choir turns to face you and answers every note, and the land changes as you sing.
-4. **Close**, about 10 seconds. The land is finished. The choir settles on one last chord around your final note. Then silence.
+3. **Your voice**, about 80 seconds. Touch the globe to choose where you sing from, and slide to bend the pitch. A new touch starts at the pitch you left off at. A keyboard works too, and later your real voice. The choir turns to face you and answers every note, and the land changes as you sing. If you sing before the theme is over, that counts too.
+4. **Close**, about 10 seconds. The song never closes on a note. Once its time is up, it waits until you rest for long enough to be answered, which takes 1 to 3 seconds. The land is finished. The choir settles on one last chord around your final note. Then silence.
 5. **The ages.** Rain, rivers, erosion, ice, plants and people. Turn the globe, move through time, and touch any place to hear the moment that shaped it.
 
 A beat lasts two seconds. In the opening every beat has a new chord. After that each chord stays for two beats, so when the choir moves in between, it moves because of you.
+
+**Touch.** Touch the globe and hold to sing. While you hold, slide up or down to bend the pitch: 150 pixels are an octave, and your pitch goes from about 90 to 880 Hz. Each finger is a voice. Drag beside the globe to turn it. Otherwise it turns slowly by itself while nobody sings, unless the device asks for less motion.
+
+**Keyboard.** Space starts the song. Then the arrow keys choose a place, and holding Space sings from it. While you hold it, the up and down arrows bend the pitch.
+
+**Afterwards** you can hear the song again, and watch the same land grow.
 
 ## Promises
 
@@ -120,9 +126,12 @@ Voices glide between notes and swell in gently. That suits a choir, and it hides
 
 **When notes follow or overlap each other.** The land takes every note on its own. The ear can't, because there is only one choir. So these rules hold for the sound alone:
 
+- If the answer hasn't been found in time, the echo comes on the half-beat and the choir moves as soon as it can. That can happen to notes that begin just before a half-beat. The answer for the last chord is worked out early, while you rest.
 - If the theme's next chord is due on the same half-beat as an answer, it waits half a beat.
 - An answer lasts until the theme's next chord, or until the next answer.
 - If several notes landed since the last half-beat, the choir moves for the last one and echoes all of them.
+- If two notes start on the same tick and still sound together, they count in order of pitch, so that it doesn't matter which of them ends first.
+- When many notes are echoed at once, only the nearest singers take up the later ones, as loudly together as all of them would. Otherwise fast tapping would bring in more voices than a device can sing.
 - An echo lasts as long as its note or its answer, whichever is longer.
 - When the song ends, the choir gives its last answer. Then it settles on the theme's first chord, moved to fit your final note.
 
@@ -168,7 +177,7 @@ Ordinary triads, halved, turned out to be harsh for the sphere's voices. Widely 
 
 **To make the files,** run `cargo run -p tools -- listen <folder>`. It makes two files for each choir: the whole theme alone, and the theme with a lone voice. The lone voice sings the same notes with every choir, with some that clash, a slide and a few quick taps.
 
-**Speed.** On one thread in a cloud container, a minute of sound takes about 4 seconds. It hasn't been measured in a browser yet.
+**Speed.** On one thread in a cloud container, a minute of sound takes about 4 seconds. As WebAssembly it takes 7 to 9 seconds for a lone voice that sings most of the time, or 12% to 14% of the time there is. Twelve taps a second take about 20%. That depends on the browser doing several sums at once (SIMD), which every current browser can. Without it, the same test took 25 to 38 seconds. Real phones are slower and still untested.
 
 ## After the song
 
@@ -183,6 +192,7 @@ Ordinary triads, halved, turned out to be harsh for the sphere's voices. Widely 
 A starting point, for the owner to approve in step 2.2:
 
 - The globe is the only object on the screen. The first screen has no explanation, only an invitation to touch.
+- The first page, from step 1.4, is plain. It has the globe, a line of words, the choirs and a few buttons. It doesn't show the singers yet.
 - Singers are points of light around the sphere. The choir is pale gold, and the whole constellation turns to face you.
 - Your voice has one colour of its own, used for nothing else. The echo spreads that colour from singer to singer.
 - All sound is generated by the engine. We ship no samples, so there are no licences to track.
@@ -193,7 +203,7 @@ A starting point, for the owner to approve in step 2.2:
 |---|---|---|
 | `engine/` | Rust | Songs, choir, land, sound and the ages |
 | `tools/` | Rust | The `world` command, which draws, sings and measures songs, and the reference test |
-| `web/` | TypeScript, WebGL2 | The site: globe, controls, saving, sharing. `web/wasm/` is the engine's way into the browser |
+| `web/` | TypeScript, WebGL2 | The site: globe, controls, saving, sharing. `web/src/messages.ts` says how its threads talk. `web/wasm/` is the engine's way into the browser |
 | `songs/` | data | A test song and its fingerprints. The themes are in the engine |
 | `voices/` | data | One file per contributor, from milestone 5 |
 | `app/` | chosen in step 7.2 | The phone apps, phase 2 |
@@ -203,7 +213,7 @@ A starting point, for the owner to approve in step 2.2:
 
 The last rule matters more than it looks. We ran 300,000 values each of sine, exponential, logarithm and power through Rust's built-in versions, once as a Linux program and once as WebAssembly, in Node and in Chromium. All four gave different bits. The `libm` package gave identical bits for all four, and so did a whole land calculation that used only `libm`. The automatic checks now compare a whole song's land, byte for byte, in Chromium, Firefox and WebKit, and on Intel and ARM processors. They also compare the sums before rounding, where the smallest difference in the maths shows. Real phones are still untested.
 
-**Building for the browser.** `rustup target add wasm32-unknown-unknown` followed by a plain `cargo build` was enough. No extra tools were needed, and the test file was 56 KB.
+**Building for the browser.** `rustup target add wasm32-unknown-unknown` followed by a plain `cargo build` was enough. No extra tools were needed, and the test file was 56 KB. The whole engine is now about 360 KB, before compression. `esbuild` puts the TypeScript together.
 
 **Speed.** Simple test code, not tuned for speed, on one thread in a cloud container. These are typical times for one half of a beat with the echo:
 
@@ -217,6 +227,12 @@ The engine now takes about 27 ms for a whole one-beat note at 10,242 places, lan
 Start the live land at 10,242 places, which is an evenly divided icosahedron. Seen from inside the choir, you always stand at the same spot. So much of the work can be done once, in advance, and then turned into place. Use a finer grid after the song ends, when nothing has to keep up with the music. Settle the size on real phones in step 1.5, before any links exist, because changing it later changes every world.
 
 **Adding up exactly.** The engine rounds the stillness of each place to whole steps of 2⁻²⁰ before adding. Whole numbers give the same total in any order, so voices can join in any order, and a note can be taken out again without a trace.
+
+**A song that is still being sung.** The engine keeps the time by counting the samples it has made, so a note starts on the tick on which it is first heard. A slide is kept in steps of a twentieth of a second, and the sound follows the same steps. So the song holds what was heard, to the nearest cent.
+
+The land is always the land of the song so far, as if every note ended now. On every half-beat, and whenever a note starts or ends, the engine works out how much each pitch against each chord counts by now, and adds or takes away the difference. When the last note ends, this is exactly the land of the finished song. If the land falls behind, it skips to the latest news and loses nothing.
+
+**Four threads.** The page draws. A second makes the sound, a third works out the choir's answers, and a fourth makes the land. None of them ever waits for another, so a slow land can't break the sound. In a cloud container, in Chromium, the land was never more than 0.2 seconds behind in the two whole songs that the tests sing, and the sound never more than 0.05.
 
 **Sound and land run separately** and talk by messages. Shared memory between them would need server settings that GitHub Pages doesn't offer.
 

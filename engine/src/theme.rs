@@ -95,6 +95,15 @@ impl Theme {
         }
     }
 
+    /// The number of the theme that is written for the voices of a choir.
+    pub fn for_choir(choir: u32) -> Option<u32> {
+        match choir {
+            0 | 1 => Some(1),
+            2 => Some(2),
+            _ => None,
+        }
+    }
+
     /// The chord on a beat. When the theme runs out, the part after the opening starts again.
     pub fn chord(&self, beat: u32) -> Chord {
         let beat = beat as usize;

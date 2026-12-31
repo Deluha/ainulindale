@@ -12,8 +12,8 @@ pub const RATE: u32 = 48_000;
 /// Two ears, 16 bits each.
 const BYTES_PER_MOMENT: u32 = 4;
 
-/// The choirs to choose from in step 1.3 of the roadmap: a name, then the numbers of the
-/// choir and of a theme written for its voices.
+/// The choirs to choose from: a name, then the numbers of the choir and of the theme
+/// written for its voices.
 pub const CHOIRS: [(&str, u32, u32); 3] = [("bells", 0, 1), ("glass", 1, 1), ("voices", 2, 2)];
 
 /// A performance as a WAV file, in stereo.

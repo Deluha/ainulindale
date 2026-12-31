@@ -32,7 +32,8 @@ From `web/`:
 
 ```sh
 npm ci
-npm run check && npm test     # builds the engine first. Chromium only; the automatic checks add Firefox and WebKit
+npm start                     # build the page and show it at http://127.0.0.1:4173
+npm run check && npm test     # builds the engine first. It sings whole songs in real time, about three minutes. Chromium only; the automatic checks add Firefox and WebKit
 ```
 
 If a change to the land is meant, the fingerprints in `songs/` and the results in `docs/DESIGN.md` may need updating. The failing test says which.
