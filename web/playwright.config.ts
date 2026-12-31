@@ -4,6 +4,13 @@ import { defineConfig } from "@playwright/test";
 const browsers = process.env.CI ? (["chromium", "firefox", "webkit"] as const) : (["chromium"] as const);
 const port = 4173;
 
+const options = {
+  chromium: {},
+  // The machines that run the checks have no graphics card. Without this, Firefox won't draw.
+  firefox: { firefoxUserPrefs: { "webgl.force-enabled": true, "webgl.disable-fail-if-major-performance-caveat": true } },
+  webkit: {},
+};
+
 export default defineConfig({
   testDir: "tests",
   forbidOnly: !!process.env.CI,
@@ -17,5 +24,5 @@ export default defineConfig({
     url: `http://127.0.0.1:${port}/`,
     reuseExistingServer: false,
   },
-  projects: browsers.map((browserName) => ({ name: browserName, use: { browserName } })),
+  projects: browsers.map((browserName) => ({ name: browserName, use: { browserName, launchOptions: options[browserName] } })),
 });

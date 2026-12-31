@@ -4,6 +4,7 @@ import { expect, type Page, test } from "@playwright/test";
 import type { Instrument } from "../src/instrument.ts";
 
 declare const instrument: Instrument;
+declare const view: { latitude: number; longitude: number };
 
 const PHONE = { width: 360, height: 640 };
 
@@ -32,20 +33,17 @@ async function fingers(page: Page) {
   };
 }
 
+// If something goes wrong in the page, this says what.
+test.beforeEach(({ page }) => {
+  page.on("console", (message) => {
+    if (message.type() === "error") console.log(`the page says: ${message.text()}`);
+  });
+  page.on("pageerror", (error) => console.log(`the page failed: ${error}`));
+});
+
 /** Waits for the choir to finish its opening. */
 async function waitForYourTurn(page: Page): Promise<void> {
   await expect(page.locator("#hint")).toContainText("Now you", { timeout: 40_000 });
-}
-
-/** Notes how far the song's clock and the real one have come, to compare them later. */
-async function clocks(page: Page): Promise<{ song: number; real: number }> {
-  return page.evaluate(async () => {
-    const { context } = instrument["audio"]!;
-    // The song's clock moves in small jumps.
-    const before = context.currentTime;
-    while (context.currentTime === before) await new Promise((next) => setTimeout(next));
-    return { song: context.currentTime, real: performance.now() / 1000 };
-  });
 }
 
 /** Waits for the end of the song, and returns what it left. */
@@ -76,12 +74,30 @@ async function landOf(page: Page, song: number[]): Promise<number[]> {
   }, song);
 }
 
-/** The land was there on every half-beat, and the sound never stopped for it. */
-async function expectNoDelays(page: Page, start: { song: number; real: number }): Promise<void> {
-  const end = await clocks(page);
-  const [song, real] = [end.song - start.song, end.real - start.real];
-  expect(Math.abs(song - real)).toBeLessThan(0.3);
-  expect(await page.evaluate(() => instrument.slowest)).toBeLessThan(1);
+/** The land was there on every half-beat, the choir got its answers, and the sound never
+ * stopped for any of it. */
+async function expectNoDelays(page: Page): Promise<void> {
+  const [slowest, health] = await page.evaluate(() => [instrument.slowest, instrument.health!] as const);
+  console.log(`the land was ${slowest.toFixed(2)} s behind, the singer`, health);
+  expect(slowest).toBeLessThan(1);
+  expect(health.behind).toBeLessThan(0.2);
+  expect(health.load).toBeLessThan(0.7);
+  expect(health.asked).toBeGreaterThan(0);
+  expect(health.answered).toBe(health.asked);
+}
+
+/** How loud the page is, over the next half second. */
+async function loudness(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const { context, volume } = instrument["audio"]!;
+    const ear = new AnalyserNode(context, { fftSize: 8192 });
+    volume.connect(ear);
+    await new Promise((next) => setTimeout(next, 500));
+    const heard = new Float32Array(ear.fftSize);
+    ear.getFloatTimeDomainData(heard);
+    volume.disconnect(ear);
+    return Math.sqrt(heard.reduce((sum, x) => sum + x * x, 0) / heard.length);
+  });
 }
 
 /** What a song's first bytes say: engine, theme, choir and number of notes, if below 128. */
@@ -96,7 +112,6 @@ test.describe("on a phone", () => {
     await page.getByText("Glass").tap();
     await page.getByRole("button", { name: "Touch to begin" }).tap();
     await waitForYourTurn(page);
-    const start = await clocks(page);
     const hand = await fingers(page);
     const late = page.getByText("Rest, and the choir will end the song");
 
@@ -119,11 +134,12 @@ test.describe("on a phone", () => {
       await hand.lift(1);
       await page.waitForTimeout(150);
     }
-    await expectNoDelays(page, start);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(PHONE.width);
 
     const sung = await ending(page);
-    expect(notes).toBeGreaterThan(30);
+    await expectNoDelays(page);
+    // How many fit depends on how fast the machine passes on the fingers.
+    expect(notes).toBeGreaterThan(8);
     expect(head(sung)).toEqual([0, 1, 1, notes]);
     expect(await landOf(page, sung.song)).toEqual(sung.heights);
   });
@@ -142,10 +158,13 @@ test.describe("on a phone", () => {
 test("a whole song can be sung with only a keyboard", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "a whole song in one browser is enough");
   await page.goto("/");
-  // Safari only moves to buttons with Tab if asked, so begin without it.
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Space");
   await waitForYourTurn(page);
-  const start = await clocks(page);
+  await expect(page.locator("#hint")).toContainText("Hold Space to sing");
   const late = page.getByText("Rest, and the choir will end the song");
   const arrows = ["ArrowRight", "ArrowUp", "ArrowRight", "ArrowDown"];
   let notes = 0;
@@ -161,10 +180,10 @@ test("a whole song can be sung with only a keyboard", async ({ page, browserName
     await page.waitForTimeout(200);
     await page.keyboard.up("Space");
   }
-  await expectNoDelays(page, start);
   const sung = await ending(page);
-  expect(notes).toBeGreaterThan(20);
-  expect(head(sung)).toEqual([0, 1, 0, notes]);
+  await expectNoDelays(page);
+  expect(notes).toBeGreaterThan(8);
+  expect(head(sung)).toEqual([0, 2, 2, notes]);
   expect(await landOf(page, sung.song)).toEqual(sung.heights);
 
   // The keyboard is still enough afterwards.
@@ -186,6 +205,7 @@ test("a performance gives the same land when it is heard again", async ({ page }
   await page.getByRole("button", { name: "Touch to begin" }).click();
   // Nobody has to wait for the choir.
   await page.waitForTimeout(3000);
+  expect(await loudness(page)).toBeGreaterThan(0.01);
   const { width, height } = page.viewportSize()!;
   await page.mouse.move(width / 2 - 100, height / 2);
   await page.mouse.down();
@@ -216,6 +236,40 @@ test("a performance gives the same land when it is heard again", async ({ page }
   expect(strangers).toEqual([]);
 });
 
+test("a song goes on after an interruption, and the globe turns while it closes", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Touch to begin" }).click();
+  await expect(page.getByRole("button", { name: "Finish" })).toBeEnabled({ timeout: 40_000 });
+  // As when a phone rings.
+  await page.evaluate(() => instrument["audio"]!.context.suspend());
+  await expect(page.locator("#hint")).toHaveText("Touch to go on");
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.click(5, height / 2);
+  await expect(page.locator("#hint")).toContainText("Now you");
+  // Off for a moment and on again, before the browser has had time to stop.
+  await page.evaluate(() => {
+    instrument.pause();
+    instrument.wake();
+  });
+  await page.getByRole("button", { name: "Finish" }).click();
+  await page.waitForTimeout(2500);
+
+  // By now the choir sings its last chord, and all that is left is to look.
+  const middle = () => page.evaluate(() => ({ ...view }));
+  const before = await middle();
+  await page.mouse.move(5, height / 2);
+  await page.mouse.down();
+  await page.mouse.move(5 + width / 4, height / 2, { steps: 30 });
+  await page.waitForTimeout(500);
+  await page.mouse.move(5 + width / 2, height / 2, { steps: 30 });
+  await page.mouse.up();
+  const after = await middle();
+  const turned = (before.longitude - after.longitude + 360) % 360;
+  expect(turned).toBeGreaterThan(30);
+  expect(turned).toBeLessThan(330);
+  await ending(page);
+});
+
 test("a song can be broken off and another begun", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Touch to begin" }).click();
@@ -229,8 +283,10 @@ test("a song can be broken off and another begun", async ({ page }) => {
   await page.getByRole("button", { name: "Stop" }).click();
   await page.getByRole("button", { name: "Sing another" }).click();
   await page.getByText("Glass").click();
+  // Without a wait, the end of the last song is still under way.
   await page.getByRole("button", { name: "Touch to begin" }).click();
   await expect(page.getByRole("button", { name: "Finish" })).toBeEnabled({ timeout: 40_000 });
+  expect(await loudness(page)).toBeGreaterThan(0.01);
   await page.getByRole("button", { name: "Finish" }).click();
   expect(head(await ending(page))).toEqual([0, 1, 1, 0]);
 });

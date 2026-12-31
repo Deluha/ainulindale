@@ -61,6 +61,9 @@ pub struct Score {
     close: Option<u32>,
     conductor: Conductor,
     questions: Vec<Question>,
+    /// The question that the close will ask if nobody sings again, asked early.
+    closing: Option<Question>,
+    closing_answer: Option<Chord>,
     has_news: bool,
     /// The tick that `sings` is about, once there is one.
     now: Option<u32>,
@@ -98,10 +101,20 @@ impl Score {
             close: None,
             conductor: Conductor::default(),
             questions: Vec::new(),
+            closing: None,
+            closing_answer: None,
             has_news: false,
             now: None,
             next_note: 0,
             held: Vec::new(),
+        }
+    }
+
+    /// The choir sings for at least this many beats before the close.
+    pub fn at_least(self, beats: u32) -> Score {
+        Score {
+            beats: self.beats.max(beats),
+            ..self
         }
     }
 
@@ -213,11 +226,14 @@ impl Score {
 
         if self.closes_at(tick) {
             self.close = Some(tick);
-            let notes = &self.notes;
-            let last = (0..notes.len()).max_by_key(|&i| notes[i].end());
-            let last = last.map(|i| (i, notes[i].pitch_after(notes[i].length)));
+            let last = self.last_sung();
             let question = self.conductor.close(&self.choir, &self.theme.home(), last);
-            self.questions.extend(question);
+            match (question, self.closing_answer) {
+                (Some(question), Some(chord)) if self.closing == Some(question) => {
+                    self.conductor.answer(&question, chord);
+                }
+                _ => self.questions.extend(question),
+            }
         } else if self.close.is_some_and(|close| tick == close + CLOSE) {
             self.conductor.stop();
         } else if self.close.is_none() && tick.is_multiple_of(HALF_BEAT) {
@@ -225,6 +241,9 @@ impl Score {
             self.conductor.half_beat(&self.choir, &chord);
             // Held notes count for more, and the opening goes on.
             self.has_news |= !self.held.is_empty() || self.phase() == Phase::Opening;
+            if self.helped && self.held.is_empty() {
+                self.ask_early();
+            }
         }
 
         while self
@@ -237,11 +256,19 @@ impl Score {
             self.has_news = true;
         }
         // A long note can have very many moments, so they are found on the way.
-        for &i in &self.held {
-            if let Some((pitch, chord)) = landing_at(&self.notes[i], &self.theme, tick) {
-                let question = self.conductor.land(i, pitch, chord);
-                self.questions.push(question);
-            }
+        let landing = |&i: &usize| Some((i, landing_at(&self.notes[i], &self.theme, tick)?));
+        let mut landings: Vec<_> = self.held.iter().filter_map(landing).collect();
+        // The choir moves for the last one. Among notes that start together, a live song and
+        // the finished one must agree on which that is, whenever the notes end.
+        landings.sort_by(|&(a, (pitch_a, _)), &(b, (pitch_b, _))| {
+            let (a, b) = (&self.notes[a], &self.notes[b]);
+            order_of(a)
+                .cmp(&order_of(b))
+                .then(pitch_a.total_cmp(&pitch_b))
+        });
+        for (i, (pitch, chord)) in landings {
+            let question = self.conductor.land(i, pitch, chord);
+            self.questions.push(question);
         }
 
         if !self.helped {
@@ -250,6 +277,27 @@ impl Score {
                 let chord = question.answer(&self.choir);
                 self.conductor.answer(&question, chord);
             }
+        }
+    }
+
+    /// The note that ended last, and the pitch it ended on.
+    fn last_sung(&self) -> Option<(usize, f64)> {
+        let end = |&i: &usize| (self.notes[i].end(), order_of(&self.notes[i]));
+        let last = (0..self.next_note).max_by_key(end)?;
+        let note = &self.notes[last];
+        Some((last, note.pitch_after(note.length)))
+    }
+
+    /// The close can't wait for its answer, so it is asked for as soon as the voices rest.
+    fn ask_early(&mut self) {
+        let closing = self.last_sung().map(|(_, pitch)| Question {
+            chord: self.theme.home(),
+            pitch,
+        });
+        if closing != self.closing {
+            self.closing = closing;
+            self.closing_answer = None;
+            self.questions.extend(closing);
         }
     }
 
@@ -274,6 +322,9 @@ impl Score {
 
     pub fn answer(&mut self, question: &Question, chord: Chord) {
         self.conductor.answer(question, chord);
+        if self.closing == Some(*question) {
+            self.closing_answer = Some(chord);
+        }
     }
 
     /// Whether the land has changed since this was last asked: a note began, went on or
@@ -330,6 +381,19 @@ impl Score {
     pub fn is_over(&self) -> bool {
         self.now.is_some() && self.phase() == Phase::Over
     }
+}
+
+/// Orders notes by what is known of them when they start.
+fn order_of(note: &Note) -> (u32, u32, i32, i32, u32) {
+    let Note {
+        start,
+        singer,
+        pitch,
+        latitude,
+        longitude,
+        ..
+    } = *note;
+    (start, singer, pitch, latitude, longitude)
 }
 
 /// Lets a live note sound at this tick too, on its way to the pitch its singer wants.

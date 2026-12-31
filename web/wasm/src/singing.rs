@@ -54,11 +54,15 @@ pub extern "C" fn sing(choir: u32, rate: f64) -> bool {
     begin(theme, choir, score(), rate)
 }
 
-/// Begins the finished song in the room. Says whether this engine can sing it.
+/// Begins the finished song in the room, and closes it after this many beats or later. Says
+/// whether this engine can sing it.
 #[unsafe(no_mangle)]
-pub extern "C" fn sing_again(rate: f64) -> bool {
+pub extern "C" fn sing_again(rate: f64, beats: u32) -> bool {
     match INPUT.with_borrow(|input| Song::decode(input)) {
-        Ok(song) => begin(song.theme, song.choir, Score::of_song(&song), rate),
+        Ok(song) => {
+            let score = Score::of_song(&song).map(|score| score.at_least(beats));
+            begin(song.theme, song.choir, score, rate)
+        }
         Err(_) => begin(0, 0, None, rate),
     }
 }

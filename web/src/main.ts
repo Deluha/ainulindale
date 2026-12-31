@@ -84,22 +84,27 @@ const instrument = new Instrument({
   progress: (now) => {
     phase = now;
     // The song is closing. The engine lets no new note begin, and none is held.
-    if (phase >= Phase.Close) letGo();
+    if (phase >= Phase.Close) endNotes();
     say();
   },
+  playing: () => say(),
   over: () => {
     become("done");
     if (used === "keys") again.focus();
   },
   broken: (why) => {
     console.error(why);
+    instrument.stop();
     if (state !== "broken") become("broken");
   },
 });
-if (!globe) become("broken");
+if (!globe) {
+  console.error("this browser has no WebGL2");
+  become("broken");
+}
 
 /** For the tests, and for looking behind the scenes. */
-Object.assign(globalThis, { instrument });
+Object.assign(globalThis, { instrument, view: globe });
 
 function canSing(): boolean {
   return state === "singing" && phase < Phase.Close;
@@ -128,10 +133,11 @@ function say(): void {
 
 function wordsNow(): string {
   if (state === "broken") return "This browser can't sing. Please try a newer one.";
-  if (state !== "singing") return "";
-  if (!instrument.playing && document.visibilityState === "visible" && phase !== Phase.Opening) {
-    return "Touch to go on";
+  if (state !== "singing" && state !== "again") return "";
+  if (instrument.interrupted && document.visibilityState === "visible") {
+    return used === "keys" ? "Press any key to go on" : "Touch to go on";
   }
+  if (state === "again") return "";
   if (phase === Phase.Opening && !hasSung) return "Listen";
   if (phase === Phase.Late || (finishing && phase === Phase.Voice)) return "Rest, and the choir will end the song";
   if (phase >= Phase.Close) return "";
@@ -158,8 +164,10 @@ function reset(): void {
 }
 
 function sound(begun: Promise<void>): void {
-  begun.catch(() => {
-    // The instrument has already said why.
+  begun.catch((why) => {
+    if (state === "broken") return;
+    console.error(why);
+    become("broken");
   });
 }
 
@@ -172,8 +180,7 @@ start.addEventListener("submit", (event) => {
   sungFrom = [];
   globe?.clear();
   become("singing");
-  // A key was pressed, not the page.
-  if ((event.submitter as HTMLElement | null)?.matches(":focus-visible")) {
+  if (used === "keys") {
     useKeys();
     canvas.focus();
   }
@@ -181,7 +188,7 @@ start.addEventListener("submit", (event) => {
 
 again.addEventListener("click", () => {
   if (!instrument.sung) return;
-  sound(instrument.singAgain(instrument.sung.song));
+  sound(instrument.singAgain(instrument.sung));
   reset();
   globe?.clear();
   become("again");
@@ -223,20 +230,43 @@ function slide(finger: number, to: number): void {
 }
 
 /** Ends every note, whoever holds it. */
-function letGo(): void {
+function endNotes(): void {
   for (const { finger } of touches.values()) instrument.release(finger);
   if (held) instrument.release(held.finger);
   held = undefined;
   touches.clear();
+}
+
+/** Forgets every finger and key as well. */
+function letGo(): void {
+  endNotes();
   turning.clear();
   keys.clear();
 }
+
+// Whatever was used last decides how the page puts things. This comes before anything else
+// hears of it.
+addEventListener(
+  "pointerdown",
+  ({ pointerType }) => {
+    used = pointerType === "mouse" ? "mouse" : "touch";
+  },
+  { capture: true },
+);
+addEventListener(
+  "keydown",
+  (event) => {
+    if (!event.ctrlKey && !event.metaKey && !event.altKey) used = "keys";
+    // A key that is still held from singing mustn't press a button that has just come up.
+    if (event.repeat && event.target instanceof HTMLButtonElement) event.preventDefault();
+  },
+  { capture: true },
+);
 
 canvas.addEventListener("pointerdown", (event) => {
   instrument.wake();
   if (event.button !== 0 || !globe) return;
   canvas.setPointerCapture(event.pointerId);
-  used = event.pointerType === "mouse" ? "mouse" : "touch";
   if (!held) cursor = undefined;
   const { clientX: x, clientY: y, pointerId } = event;
   const at = globe.placeAt(x, y);
@@ -291,7 +321,6 @@ const ARROWS: Record<string, readonly [east: number, north: number]> = {
 
 /** From now on, the page shows where the keys would sing from. */
 function useKeys(): void {
-  used = "keys";
   if (globe) cursor ??= { latitude: globe.latitude, longitude: globe.longitude };
 }
 
@@ -310,8 +339,9 @@ function keyMove([east, north]: readonly [number, number], seconds?: number): vo
 
 addEventListener("keydown", (event) => {
   instrument.wake();
-  // Buttons and choices keep their own keys.
-  if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLInputElement) return;
+  // Buttons keep their own keys. A choir is already chosen, so Space begins there too.
+  if (event.target instanceof HTMLButtonElement) return;
+  if (event.target instanceof HTMLInputElement && event.key !== " ") return;
   if (event.ctrlKey || event.metaKey || event.altKey || !globe) return;
   const arrow = ARROWS[event.key];
   if (!arrow && event.key !== " ") return;

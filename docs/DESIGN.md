@@ -19,7 +19,7 @@ The project is loosely inspired by the Ainulindalë, where music makes the world
 1. **Dark.** You choose a choir, and one touch starts the sound.
 2. **Theme**, about 10 seconds. The choir sings alone and the crystal world forms.
 3. **Your voice**, about 80 seconds. Touch the globe to choose where you sing from, and slide to bend the pitch. A new touch starts at the pitch you left off at. A keyboard works too, and later your real voice. The choir turns to face you and answers every note, and the land changes as you sing. If you sing before the theme is over, that counts too.
-4. **Close**, about 10 seconds. The song never closes on a note. Once its time is up, it waits until you rest for long enough to be answered, which takes 2 to 4 seconds. The land is finished. The choir settles on one last chord around your final note. Then silence.
+4. **Close**, about 10 seconds. The song never closes on a note. Once its time is up, it waits until you rest for long enough to be answered, which takes 1 to 3 seconds. The land is finished. The choir settles on one last chord around your final note. Then silence.
 5. **The ages.** Rain, rivers, erosion, ice, plants and people. Turn the globe, move through time, and touch any place to hear the moment that shaped it.
 
 A beat lasts two seconds. In the opening every beat has a new chord. After that each chord stays for two beats, so when the choir moves in between, it moves because of you.
@@ -126,10 +126,12 @@ Voices glide between notes and swell in gently. That suits a choir, and it hides
 
 **When notes follow or overlap each other.** The land takes every note on its own. The ear can't, because there is only one choir. So these rules hold for the sound alone:
 
-- If the answer hasn't been found in time, the echo comes on the half-beat and the choir moves as soon as it can. This only happens to notes that begin just before a half-beat.
+- If the answer hasn't been found in time, the echo comes on the half-beat and the choir moves as soon as it can. That can happen to notes that begin just before a half-beat. The answer for the last chord is worked out early, while you rest.
 - If the theme's next chord is due on the same half-beat as an answer, it waits half a beat.
 - An answer lasts until the theme's next chord, or until the next answer.
 - If several notes landed since the last half-beat, the choir moves for the last one and echoes all of them.
+- If two notes start on the same tick and still sound together, they count in order of pitch, so that it doesn't matter which of them ends first.
+- When many notes are echoed at once, only the nearest singers take up the later ones, as loudly together as all of them would. Otherwise fast tapping would bring in more voices than a device can sing.
 - An echo lasts as long as its note or its answer, whichever is longer.
 - When the song ends, the choir gives its last answer. Then it settles on the theme's first chord, moved to fit your final note.
 
@@ -175,7 +177,7 @@ Ordinary triads, halved, turned out to be harsh for the sphere's voices. Widely 
 
 **To make the files,** run `cargo run -p tools -- listen <folder>`. It makes two files for each choir: the whole theme alone, and the theme with a lone voice. The lone voice sings the same notes with every choir, with some that clash, a slide and a few quick taps.
 
-**Speed.** On one thread in a cloud container, a minute of sound takes about 4 seconds. As WebAssembly it takes 7 to 10 seconds for a lone voice that sings most of the time, or 12% to 16% of the time there is. That depends on the browser doing several sums at once (SIMD), which every current browser can. Without it, the same test took 25 to 38 seconds. Real phones are slower and still untested.
+**Speed.** On one thread in a cloud container, a minute of sound takes about 4 seconds. As WebAssembly it takes 7 to 9 seconds for a lone voice that sings most of the time, or 12% to 14% of the time there is. Twelve taps a second take about 20%. That depends on the browser doing several sums at once (SIMD), which every current browser can. Without it, the same test took 25 to 38 seconds. Real phones are slower and still untested.
 
 ## After the song
 
@@ -230,7 +232,7 @@ Start the live land at 10,242 places, which is an evenly divided icosahedron. Se
 
 The land is always the land of the song so far, as if every note ended now. On every half-beat, and whenever a note starts or ends, the engine works out how much each pitch against each chord counts by now, and adds or takes away the difference. When the last note ends, this is exactly the land of the finished song. If the land falls behind, it skips to the latest news and loses nothing.
 
-**Four threads.** The page draws. A second makes the sound, a third works out the choir's answers, and a fourth makes the land. None of them ever waits for another, so a slow land can't break the sound. In a cloud container, in Chromium, the land was never more than a tenth of a second behind in the song we measured.
+**Four threads.** The page draws. A second makes the sound, a third works out the choir's answers, and a fourth makes the land. None of them ever waits for another, so a slow land can't break the sound. In a cloud container, in Chromium, the land was never more than 0.2 seconds behind in the two whole songs that the tests sing, and the sound never more than 0.05.
 
 **Sound and land run separately** and talk by messages. Shared memory between them would need server settings that GitHub Pages doesn't offer.
 

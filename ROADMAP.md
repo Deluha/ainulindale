@@ -229,3 +229,5 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-31 | You can sing before the theme is over | A sung note is never blocked |
 | 2026-12-31 | A slide is kept in steps of a twentieth of a second | The song then holds what was heard, and a second of sliding takes about 60 bytes |
 | 2026-12-31 | The browser must do several sums at once (SIMD) | The sound needs about a quarter of the time that way, and the results are the same |
+| 2026-12-31 | At most four notes' worth of singers echo at once, and always at least four singers for each line | Someone who taps fast brought in more voices than a device can sing. The listening files stay exactly the same |
+| 2026-12-31 | The page measures how well the sound keeps up | The song's own clock doesn't show gaps in the sound. Step 1.5 can read the same numbers on a phone |

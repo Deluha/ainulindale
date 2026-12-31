@@ -174,7 +174,21 @@ fn assert_performed(number: u32, sung: &[Note]) {
     for (i, note) in notes.iter().enumerate() {
         landings.extend(moments(note, &theme()).into_iter().map(|m| (i, m)));
     }
-    landings.sort_by_key(|&(i, moment)| (moment.start, i));
+    // Of notes that start together, the one that ends last needn't come last.
+    landings.sort_by(|&(a, x), &(b, y)| {
+        let known = |i: usize| {
+            let note = &notes[i];
+            (
+                note.start,
+                note.singer,
+                note.pitch,
+                note.latitude,
+                note.longitude,
+            )
+        };
+        let started = known(a).cmp(&known(b)).then(x.pitch.total_cmp(&y.pitch));
+        x.start.cmp(&y.start).then(started)
+    });
 
     let mut score = Score::new(choir(), theme(), &notes, 5);
     let (choir, theme) = (choir(), theme());

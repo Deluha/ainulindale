@@ -17,7 +17,7 @@ interface Doors {
   check_of_song(): void;
 
   sing(choir: number, rate: number): number;
-  sing_again(rate: number): number;
+  sing_again(rate: number, beats: number): number;
   choir(): number;
   press(pitch: number, loudness: number, latitude: number, longitude: number): number;
   bend(note: number, pitch: number): void;

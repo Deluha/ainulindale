@@ -1,7 +1,7 @@
 //! A song sung live: it holds what was heard, the choir answers even when someone else
 //! does the thinking, and the land that grows with it is the land of the finished song.
 
-use engine::answer::Singers;
+use engine::answer::{Singers, Voice};
 use engine::choir::Choir;
 use engine::conductor::{Line, Question};
 use engine::globe::Globe;
@@ -41,8 +41,13 @@ const ACTS: &[(u32, usize, Act)] = &[
     (2041, 0, Release),
     (2100, 0, Finish),
     (2110, 0, Press(1700, 10, 0)),
+    // Two at once, and the second is the first to end.
+    (2700, 0, Press(2700, 10, 0)),
+    (2700, 1, Press(3450, 10, 0)),
+    (2850, 1, Release),
     (2645, 0, Bend(1710)),
     (2646, 0, Release),
+    (3000, 0, Release),
 ];
 
 fn score(choir: u32) -> Score {
@@ -77,6 +82,17 @@ fn sing(score: &mut Score, mut each: impl FnMut(u32, &mut Score)) {
     }
 }
 
+fn in_order(mut sings: Vec<(Line, Voice)>) -> Vec<(Line, Voice)> {
+    let kind = |line: &Line| match line {
+        Line::Part(part) => *part,
+        Line::Echo(_) => 10,
+        Line::LowerEcho(_) => 11,
+        Line::Lone(_) => 12,
+    };
+    sings.sort_by(|(a, x), (b, y)| kind(a).cmp(&kind(b)).then(x.pitch.total_cmp(&y.pitch)));
+    sings
+}
+
 #[test]
 fn a_live_song_holds_what_was_heard() {
     let mut live = score(0);
@@ -91,10 +107,12 @@ fn a_live_song_holds_what_was_heard() {
     let mut finished = Score::of_song(&song).unwrap();
     for (tick, heard) in heard.iter().enumerate() {
         finished.step();
-        let again = finished.sings();
+        // Notes that start together can have other numbers in the finished song.
+        let again = in_order(finished.sings());
+        let heard = in_order(heard.clone());
         assert_eq!(heard.len(), again.len(), "at tick {tick}");
-        for ((line, voice), (line_again, voice_again)) in heard.iter().zip(&again) {
-            assert_eq!((line, voice.singers), (line_again, voice_again.singers));
+        for ((line, voice), (_, voice_again)) in heard.iter().zip(&again) {
+            assert_eq!(voice.singers, voice_again.singers);
             assert_eq!(voice.loudness, voice_again.loudness);
             // Only a note that ends in mid-slide is rounded, to whole cents.
             let apart = (voice.pitch - voice_again.pitch).abs();
@@ -206,7 +224,7 @@ fn late_help_still_moves_the_choir() {
     sing(&mut score(0), |_, score| on_time.push(score.sings()));
     let mut waiting: Vec<(u32, Question)> = Vec::new();
     const LATE: u32 = 90;
-    let echoes = |sings: &[(Line, engine::answer::Voice)]| {
+    let echoes = |sings: &[(Line, Voice)]| {
         let mut sings = sings.to_vec();
         sings.retain(|(_, voice)| !matches!(voice.singers, Singers::Part(_)));
         sings
@@ -224,6 +242,10 @@ fn late_help_still_moves_the_choir() {
         let (sings, expected) = (score.sings(), &on_time[tick as usize]);
         assert!(echoes(&sings) == echoes(expected), "at tick {tick}");
         assert_eq!(sings.len(), expected.len());
+        // The close is asked for early, so it is on time all the same.
+        if score.phase() == Phase::Close {
+            assert!(sings == *expected, "at tick {tick}");
+        }
         // By the end of every half-beat it has caught up.
         if tick % HALF_BEAT == HALF_BEAT - 1 {
             assert!(sings == *expected, "at tick {tick}");

@@ -2,6 +2,7 @@
 // `node build.mjs --serve` also shows it on this computer, and `--port` says where.
 
 import { cp, mkdir, rm } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { context } from "esbuild";
 
@@ -17,7 +18,7 @@ await cp(here("style.css"), here("dist/style.css"));
 await cp(here("../target/wasm32-unknown-unknown/release/engine_wasm.wasm"), here("dist/engine.wasm"));
 
 const build = await context({
-  absWorkingDir: here(".").pathname,
+  absWorkingDir: fileURLToPath(here(".")),
   entryPoints: ["main", "singer", "thinker", "land"].map((name) => `src/${name}.ts`),
   outdir: "dist",
   bundle: true,

@@ -2,7 +2,7 @@
 // block, so anything slow is left to others.
 
 import { BLOCK, Engine, Phase } from "./engine.ts";
-import type { FromSinger, News, Thought, ToSinger } from "./messages.ts";
+import type { FromSinger, Health, News, Thought, ToSinger } from "./messages.ts";
 
 /** The page hears how far the song is about every tenth of a second. */
 const BLOCKS_PER_PROGRESS = Math.round((0.1 * sampleRate) / BLOCK);
@@ -17,6 +17,13 @@ class Singer extends AudioWorkletProcessor {
   private news = 0;
   private phase: Phase = Phase.Over;
   private blocks = 0;
+  /** The last beat before the close. */
+  private beats = 0;
+  private health: Health = { load: 0, behind: 0, asked: 0, answered: 0 };
+  /** Milliseconds spent on the song so far. The clock is coarse, but it averages out. */
+  private busy = 0;
+  /** The least that the real clock was ever ahead of the song's, in milliseconds. */
+  private ahead = Infinity;
   /** The engine's number for the note of each finger. */
   private readonly notes = new Map<number, number>();
 
@@ -37,6 +44,7 @@ class Singer extends AudioWorkletProcessor {
           if (data.run !== this.run) return;
           engine.put(data.numbers);
           doors.answer();
+          this.health.answered++;
         };
         break;
       case "sing":
@@ -45,7 +53,7 @@ class Singer extends AudioWorkletProcessor {
         break;
       case "sing again":
         engine.put(message.song);
-        this.begin(message.run, doors.sing_again(sampleRate));
+        this.begin(message.run, doors.sing_again(sampleRate, message.beats));
         this.choir = doors.choir();
         break;
       case "press": {
@@ -79,19 +87,33 @@ class Singer extends AudioWorkletProcessor {
     this.singing = known !== 0;
     this.news = 0;
     this.blocks = 0;
+    this.beats = 0;
+    this.health = { load: 0, behind: 0, asked: 0, answered: 0 };
+    this.busy = 0;
+    this.ahead = Infinity;
     this.phase = Phase.Opening;
     this.notes.clear();
   }
 
   process(_: Float32Array[][], [output]: Float32Array[][]): boolean {
     if (!this.singing || !output) return true;
+    const began = Date.now();
+    this.listenForGaps(began);
+    const goesOn = this.goOn(output);
+    this.busy += Date.now() - began;
+    if (!goesOn) this.singing = false;
+    return true;
+  }
+
+  /** Sings one block. Returns false when the song is over. */
+  private goOn(output: Float32Array[]): boolean {
     const { doors } = this.engine;
     const at = doors.block();
     if (at === 0) {
-      this.singing = false;
       doors.song_so_far();
-      this.tell({ kind: "over", run: this.run, song: this.engine.bytes(), news: this.news });
-      return true;
+      const { run, beats, news } = this;
+      this.tell({ kind: "over", run, song: this.engine.bytes(), beats, news });
+      return false;
     }
     const heard = new Float32Array(doors.memory.buffer, at, 2 * BLOCK);
     const [left, right] = output;
@@ -100,6 +122,7 @@ class Singer extends AudioWorkletProcessor {
 
     while (doors.question()) {
       const { run, choir } = this;
+      this.health.asked++;
       this.thinker?.postMessage({ run, choir, numbers: this.engine.numbers() } satisfies Thought);
     }
     if (doors.news()) {
@@ -111,10 +134,21 @@ class Singer extends AudioWorkletProcessor {
     const phase = doors.phase() as Phase;
     if (phase !== this.phase || this.blocks % BLOCKS_PER_PROGRESS === 0) {
       this.phase = phase;
-      this.tell({ kind: "progress", run: this.run, phase, tick: doors.tick() });
+      this.health.load = this.blocks === 0 ? 0 : (this.busy * sampleRate) / (1000 * BLOCK * this.blocks);
+      this.tell({ kind: "progress", run: this.run, phase, tick: doors.tick(), health: this.health });
     }
+    if (phase < Phase.Close) this.beats = doors.beats();
     this.blocks++;
     return true;
+  }
+
+  /** If a block comes late, the real clock has moved further than the song's. */
+  private listenForGaps(now: number): void {
+    const ahead = now - 1000 * currentTime;
+    const behind = (ahead - this.ahead) / 1000;
+    // After more than a second, the page was paused rather than slow.
+    if (behind < 0 || behind > 1) this.ahead = ahead;
+    else this.health.behind = Math.max(this.health.behind, behind);
   }
 
   private tell(message: FromSinger): void {

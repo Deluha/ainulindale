@@ -1,7 +1,7 @@
 // Everything behind the globe: the singer, the thinker and the land, and how they meet.
 
 import type { Phase } from "./engine.ts";
-import type { FromLand, FromSinger, Meet, Place, ToSinger } from "./messages.ts";
+import type { FromLand, FromSinger, Health, Meet, Place, ToSinger } from "./messages.ts";
 
 export interface Listener {
   /** The shape of the globe. It comes once, before any land. */
@@ -11,6 +11,8 @@ export interface Listener {
   progress(phase: Phase, tick: number): void;
   /** The song is over, and its land is finished. */
   over(): void;
+  /** The sound started, or stopped for a reason of its own. */
+  playing(): void;
   /** The instrument can't go on. */
   broken(why: unknown): void;
 }
@@ -18,6 +20,8 @@ export interface Listener {
 /** A finished song, and the land it grew into while it was sung. */
 export interface Sung {
   song: Uint8Array;
+  /** How long it was, which isn't part of the song. */
+  beats: number;
   heights: Float64Array;
 }
 
@@ -28,6 +32,7 @@ export class Instrument {
   sung?: Sung;
   /** The most seconds that the land took to catch up in this song. */
   slowest = 0;
+  health?: Health;
 
   private readonly listener: Listener;
   private readonly program: Promise<ArrayBuffer>;
@@ -38,7 +43,7 @@ export class Instrument {
   private active = false;
   private fingers = 0;
   private last?: { news: number; heights: Float64Array };
-  private ending?: { news: number; song: Uint8Array };
+  private ending?: { news: number; beats: number; song: Uint8Array };
 
   constructor(listener: Listener) {
     this.listener = listener;
@@ -69,14 +74,15 @@ export class Instrument {
     return this.begin((run) => ({ kind: "sing", run, choir }));
   }
 
-  singAgain(song: Uint8Array): Promise<void> {
-    return this.begin((run) => ({ kind: "sing again", run, song }));
+  singAgain({ song, beats }: Sung): Promise<void> {
+    return this.begin((run) => ({ kind: "sing again", run, song, beats }));
   }
 
   private async begin(song: (run: number) => ToSinger): Promise<void> {
     const run = ++this.run;
     this.active = true;
     this.slowest = 0;
+    this.health = undefined;
     this.last = undefined;
     this.ending = undefined;
     this.audio ??= this.openAudio();
@@ -95,6 +101,7 @@ export class Instrument {
     if (session) session.type = "playback";
 
     const context = new AudioContext({ latencyHint: "interactive" });
+    context.onstatechange = () => this.listener.playing();
     const volume = new GainNode(context);
     volume.connect(context.destination);
     const singer = (async () => {
@@ -115,14 +122,18 @@ export class Instrument {
     return { context, volume, singer };
   }
 
-  /** Whether a song is playing. The browser or the phone can interrupt it. */
-  get playing(): boolean {
-    return this.active && this.audio?.context.state === "running";
+  /** Whether a song has begun and was then interrupted by the browser or the phone. */
+  get interrupted(): boolean {
+    return this.active && this.health !== undefined && this.audio?.context.state !== "running";
   }
 
   /** Goes on after an interruption, if a song has begun. */
   wake(): void {
-    if (this.active && this.audio?.context.state !== "running") void this.audio?.context.resume();
+    if (!this.active || !this.audio) return;
+    // The browser may still say "running" while it is about to stop, so always ask.
+    this.audio.context.resume().catch(() => {
+      // It wants a touch first, and the page asks for one.
+    });
   }
 
   /** Stands still, and time in the song with it. */
@@ -178,6 +189,7 @@ export class Instrument {
   private hearSinger(message: FromSinger): void {
     if (message.run !== this.run) return;
     if (message.kind === "progress") {
+      this.health = message.health;
       this.listener.progress(message.phase, message.tick);
     } else {
       this.ending = message;
@@ -201,7 +213,7 @@ export class Instrument {
   private endIfDone(): void {
     const { ending, last } = this;
     if (!ending || !last || last.news !== ending.news) return;
-    this.sung = { song: ending.song, heights: last.heights };
+    this.sung = { song: ending.song, beats: ending.beats, heights: last.heights };
     this.ending = undefined;
     this.active = false;
     this.rest();

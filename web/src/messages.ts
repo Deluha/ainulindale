@@ -22,8 +22,8 @@ export type ToSinger =
   | { kind: "meet"; thinker: MessagePort; land: MessagePort }
   /** A live song with this choir. */
   | { kind: "sing"; run: number; choir: number }
-  /** A finished song. */
-  | { kind: "sing again"; run: number; song: Uint8Array }
+  /** A finished song, which closes after this many beats or later. */
+  | { kind: "sing again"; run: number; song: Uint8Array; beats: number }
   /** `finger` is a number that the page makes up for each note. */
   | ({ kind: "press"; finger: number; pitch: number; loudness: number } & Place)
   | { kind: "bend"; finger: number; pitch: number }
@@ -32,9 +32,21 @@ export type ToSinger =
   | { kind: "stop" };
 
 export type FromSinger =
-  | { kind: "progress"; run: number; phase: Phase; tick: number }
-  /** The song is over. This is all of it, and the number of its last news. */
-  | { kind: "over"; run: number; song: Uint8Array; news: number };
+  | { kind: "progress"; run: number; phase: Phase; tick: number; health: Health }
+  /** The song is over. This is all of it, how many beats came before its close, and the
+   * number of its last news. */
+  | { kind: "over"; run: number; song: Uint8Array; beats: number; news: number };
+
+/** How well the singer has kept up in this song. */
+export interface Health {
+  /** The share of its time that it needed, from 0 to 1. */
+  load: number;
+  /** The most seconds that the sound fell behind the real clock. */
+  behind: number;
+  /** The choir's questions, and the answers that came. */
+  asked: number;
+  answered: number;
+}
 
 /** A chord of four pitches and the pitch of a note. The answer adds four more. */
 export interface Thought {
