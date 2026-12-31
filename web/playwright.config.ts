@@ -6,8 +6,9 @@ const port = 4173;
 
 const options = {
   chromium: {},
-  // The machines that run the checks have no graphics card. Without this, Firefox won't draw.
-  firefox: { firefoxUserPrefs: { "webgl.force-enabled": true, "webgl.disable-fail-if-major-performance-caveat": true } },
+  // The machines that run the checks have no graphics card. Firefox then needs a screen and
+  // some persuasion to draw.
+  firefox: { headless: false, firefoxUserPrefs: { "webgl.force-enabled": true } },
   webkit: {},
 };
 
@@ -18,7 +19,7 @@ export default defineConfig({
   timeout: 200_000,
   fullyParallel: true,
   workers: 3,
-  use: { baseURL: `http://127.0.0.1:${port}/` },
+  use: { baseURL: `http://127.0.0.1:${port}/`, actionTimeout: 15_000 },
   webServer: {
     command: `node build.mjs --serve --port ${port}`,
     url: `http://127.0.0.1:${port}/`,

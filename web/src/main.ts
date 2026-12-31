@@ -98,10 +98,7 @@ const instrument = new Instrument({
     if (state !== "broken") become("broken");
   },
 });
-if (!globe) {
-  console.error("this browser has no WebGL2");
-  become("broken");
-}
+if (!globe) become("broken");
 
 /** For the tests, and for looking behind the scenes. */
 Object.assign(globalThis, { instrument, view: globe });

@@ -133,6 +133,9 @@ export class Globe {
 
   /** Returns nothing if the browser can't draw it. */
   static on(canvas: HTMLCanvasElement): Globe | undefined {
+    canvas.addEventListener("webglcontextcreationerror", (event) => {
+      console.error("no WebGL2:", (event as WebGLContextEvent).statusMessage);
+    });
     const gl = canvas.getContext("webgl2", { alpha: false, antialias: true });
     return gl ? new Globe(canvas, gl) : undefined;
   }
