@@ -22,7 +22,7 @@ The project is loosely inspired by the Ainulindalë, where music makes the world
 4. **Close**, about 10 seconds. The land is finished. The choir settles on one last chord around your final note. Then silence.
 5. **The ages.** Rain, rivers, erosion, ice, plants and people. Turn the globe, move through time, and touch any place to hear the moment that shaped it.
 
-A beat starts out at two seconds, with a new chord on every beat. Step 1.3 may change it.
+A beat lasts two seconds. In the opening every beat has a new chord. After that each chord stays for two beats, so when the choir moves in between, it moves because of you.
 
 ## Promises
 
@@ -112,9 +112,46 @@ The choir answers on the next half-beat after your note lands, even if the note 
 
 Ordinary voices in an ordinary scale did even better: 117% and 64% for random notes at four semitones, 84% and 56% for the harshest. They also made land just as well, and met all the [targets](#targets). So ordinary tuning is a real fallback if the sphere's own scale doesn't sound good.
 
-After the answer, the singers nearest to you echo your note from where they stand. So you are always answered, even when the choir has no better chord to move to.
+With the answer, the singers nearest to you echo your note from where they stand. So you are always answered, even when the choir has no better chord to move to.
 
 Voices glide between notes and swell in gently. That suits a choir, and it hides small delays.
+
+**When notes follow or overlap each other.** The land takes every note on its own. The ear can't, because there is only one choir. So these rules hold for the sound alone:
+
+- If the theme's next chord is due on the same half-beat as an answer, it waits half a beat.
+- An answer lasts until the theme's next chord, or until the next answer.
+- If several notes landed since the last half-beat, the choir moves for the last one and echoes all of them.
+- An echo lasts as long as its note or its answer, whichever is longer.
+- When the song ends, the choir gives its last answer. Then it settles on the theme's first chord, moved to fit your final note.
+
+## The sound
+
+Nobody has listened to it yet. That is step 1.3 of the roadmap. This is what has been built, and why.
+
+**You hear the choir from where you stand.** The choir always turns to face you, so you always hear it from the same spot among the singers, wherever on the globe you sing from. Each singer is heard from their own side. Near ones are louder than far ones, and the echo starts next to you and spreads outwards.
+
+**What you hear is what shapes the land.** The sound plays the same voices with the same overtones as the land's sums. It differs in a few ways that suit the ear:
+
+- The echo is half as loud as in the land's sums, or it would cover the voice it answers.
+- Your loudness counts. In the land it doesn't.
+- Singers aren't quite together, and some choirs have vibrato or vowels. All of that is fixed, not random.
+- Your own voice has none of it. It never glides to a note by itself, and is heard at exactly the pitch you sing. Even the shortest tap is heard for a quarter of a second.
+
+**Three choirs to choose from.** They have the same singers in the same places, and are equally loud.
+
+| Choir | Number | Overtones | Each overtone, against the one below | Character |
+|---|---|---|---|---|
+| Bells | 0 | The sphere's | 0.72 | The higher overtones bloom when a voice moves, then fade. This is the choir of the [reference test](#reference-test) |
+| Glass | 1 | The sphere's | 0.5 | Purer and slower, with a little vibrato |
+| Voices | 2 | Ordinary: 1, 2, 3, 4, 5 | 0.72 | Vowels and vibrato, like people |
+
+**Two themes.** Theme 1 suits the sphere's overtones, and theme 2 ordinary ones. Theme 0 is the chords of test song 1, and is only for tests. Each has 5 beats of opening and 40 more, and starts from the chord it comes home to. They are written in note names in `engine/src/theme.rs`.
+
+Ordinary triads, halved, turned out to be harsh for the sphere's voices: about as harsh as the random chords of the test songs. The smoothest chords are stacks of √3 and √2, which are twelfths and octaves before halving. So theme 1 rests on such stacks and uses closer chords for tension. A search chose its notes from a sequence of bass notes and the shape of a melody, weighing harshness against how far the parts move. Theme 2 is an ordinary chorale in pure intervals.
+
+**To make the files,** run `cargo run -p tools -- listen <folder>`. It makes two files for each choir: the whole theme alone, and the theme with a lone voice. The lone voice sings the same notes with every choir, with some that clash, a slide and a few quick taps.
+
+**Speed.** On one thread in a cloud container, a minute of sound takes about 4 seconds. It hasn't been measured in a browser yet.
 
 ## After the song
 
@@ -301,6 +338,16 @@ The table checks an engine that follows the recipe exactly. The targets are for 
 5. **How high you sing matters:** less coast with low notes than with high ones in at least 40 songs.
 6. **The answer works:** a median of at least 75% of the wrongness removed, for random and for harshest notes, and at least 40% in the worst tenth for the harshest.
 
+All three [choirs](#the-sound) meet all six. `cargo run -p tools -- targets` prints this table. The voices are the ordinary ones described [above](#the-test-songs).
+
+| Choir | Symmetry, alone | Symmetry, sung | Songs with larger rivers | How much larger, median | Songs with low ground where you sing | Songs with less coast when low | Random note: median, worst tenth | Harshest note: median, worst tenth |
+|---|---|---|---|---|---|---|---|---|
+| Bells | 0.995 | 0.271 | 48 | 5.4 times | 48 | 47 | 97%, 52% | 81%, 54% |
+| Glass | 0.995 | 0.306 | 48 | 5.5 times | 48 | 47 | 99%, 49% | 83%, 54% |
+| Voices | 0.995 | 0.334 | 48 | 7.9 times | 48 | 47 | 117%, 64% | 84%, 56% |
+
+We also tried the same songs over each choir's own theme, instead of random chords. The land meets targets 1 to 5 with every choir. With theme 1, the answer removes a median of 72% from random notes, below the 75% of target 6. Its chords are smoother than random ones, so there is less wrongness to remove and a better best note to compare with. It does meet the target for the harshest notes. Theme 2 meets all six.
+
 ## Names and rights
 
 The project is loosely inspired by the Ainulindalë from J. R. R. Tolkien's *The Silmarillion*. It isn't affiliated with or endorsed by the Tolkien Estate.
@@ -319,8 +366,8 @@ A few searches found neighbours, but nothing that does this:
 
 ## Open questions
 
-1. **Does it sound beautiful?** Nobody has heard it yet. Steps 1.3 and 1.5 decide.
-2. **Does the choir move too much?** Four semitones on every beat may feel restless, and the choir may keep drifting to the same few smooth chords. It could move only for long or loud notes and just echo the rest, or prefer smaller moves when they are nearly as good.
+1. **Does it sound beautiful?** Nobody has heard it yet, and what we can measure doesn't say. Steps 1.3 and 1.5 decide.
+2. **Does the choir move too much?** Four semitones for every note may feel restless, and the choir may keep drifting to the same few smooth chords. It could move only for long or loud notes and just echo the rest, or prefer smaller moves when they are nearly as good.
 3. **Do people hear that the choir is answering them?**
 4. **Do they like that a sea opens where they sing?** They may expect land to rise there. Watch for it in step 1.5.
 5. **Does the crystal break fast enough?** It takes about ten sung beats to bring its symmetry down to 0.6. If people who sing only a little are disappointed, let the theme count for less.
