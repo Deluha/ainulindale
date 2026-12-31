@@ -19,7 +19,7 @@ class Singer extends AudioWorkletProcessor {
   private blocks = 0;
   /** The last beat before the close. */
   private beats = 0;
-  private health: Health = { load: 0, behind: 0, asked: 0, answered: 0 };
+  private health: Health = { load: 0, behind: 0, gaps: 0, asked: 0, answered: 0 };
   /** Milliseconds spent on the song so far. The clock is coarse, but it averages out. */
   private busy = 0;
   /** The least that the real clock was ever ahead of the song's, in milliseconds. */
@@ -88,7 +88,7 @@ class Singer extends AudioWorkletProcessor {
     this.news = 0;
     this.blocks = 0;
     this.beats = 0;
-    this.health = { load: 0, behind: 0, asked: 0, answered: 0 };
+    this.health = { load: 0, behind: 0, gaps: 0, asked: 0, answered: 0 };
     this.busy = 0;
     this.ahead = Infinity;
     this.phase = Phase.Opening;
@@ -147,8 +147,10 @@ class Singer extends AudioWorkletProcessor {
     const ahead = now - 1000 * currentTime;
     const behind = (ahead - this.ahead) / 1000;
     // After more than a second, the page was paused rather than slow.
-    if (behind < 0 || behind > 1) this.ahead = ahead;
-    else this.health.behind = Math.max(this.health.behind, behind);
+    const slow = behind > 0 && behind <= 1;
+    if (slow) this.health.behind = Math.max(this.health.behind, behind);
+    if (slow && behind > 0.1) this.health.gaps++;
+    if (!slow || behind > 0.1) this.ahead = ahead;
   }
 
   private tell(message: FromSinger): void {

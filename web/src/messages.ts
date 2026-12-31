@@ -43,6 +43,8 @@ export interface Health {
   load: number;
   /** The most seconds that the sound fell behind the real clock. */
   behind: number;
+  /** How often it fell behind by more than a tenth of a second, which can be heard. */
+  gaps: number;
   /** The choir's questions, and the answers that came. */
   asked: number;
   answered: number;

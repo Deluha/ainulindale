@@ -18,7 +18,8 @@ export default defineConfig({
   // Songs are sung in real time.
   timeout: 200_000,
   fullyParallel: true,
-  workers: 3,
+  // Drawing without a graphics card keeps the machine busy, and singing can't wait.
+  workers: process.env.CI ? 2 : 3,
   use: { baseURL: `http://127.0.0.1:${port}/`, actionTimeout: 15_000 },
   webServer: {
     command: `node build.mjs --serve --port ${port}`,
