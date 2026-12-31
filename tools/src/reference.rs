@@ -12,15 +12,33 @@ use engine::vector::{Vector, unit};
 use engine::vibration::Stance;
 
 use crate::in_parallel;
-use crate::measures::Measures;
+use crate::measures::{Measures, quantile};
 
 /// The beats before the lone voice joins.
 pub const ALONE: usize = 5;
 pub const SUNG: usize = 40;
 
-const STEPS: [f64; 9] = [
-    0.0, 249.0, 351.0, 442.0, 600.0, 793.0, 951.0, 1084.0, 1393.0,
-];
+/// What the random chords of the test songs are made of, in cents.
+#[derive(Clone, Copy, Debug)]
+pub struct Scale {
+    pub steps: [f64; 9],
+    /// From one group of notes to the next.
+    pub octave: f64,
+}
+
+/// For voices with the overtones of a sphere.
+pub const SPHERE: Scale = Scale {
+    steps: [
+        0.0, 249.0, 351.0, 442.0, 600.0, 793.0, 951.0, 1084.0, 1393.0,
+    ],
+    octave: 1551.0,
+};
+
+/// For ordinary voices.
+pub const ORDINARY: Scale = Scale {
+    steps: [0.0, 204.0, 316.0, 386.0, 498.0, 702.0, 814.0, 884.0, 1018.0],
+    octave: 1200.0,
+};
 
 /// The generator that everyone gets the same songs from.
 pub struct Draws(u64);
@@ -39,13 +57,13 @@ impl Draws {
         self.0 as f64 / MODULUS as f64
     }
 
-    fn step(&mut self) -> f64 {
-        STEPS[(9.0 * self.draw()) as usize]
+    fn step(&mut self, scale: &Scale) -> f64 {
+        scale.steps[(9.0 * self.draw()) as usize]
     }
 
-    fn chord(&mut self) -> Chord {
-        let root = self.step() / 2.0;
-        let mut chord = [0.0, 1.0, 1.0, 2.0].map(|o| root + 1551.0 * o + self.step());
+    fn chord(&mut self, scale: &Scale) -> Chord {
+        let root = self.step(scale) / 2.0;
+        let mut chord = [0.0, 1.0, 1.0, 2.0].map(|o| root + scale.octave * o + self.step(scale));
         chord.sort_by(f64::total_cmp);
         chord
     }
@@ -80,8 +98,13 @@ pub fn songs(count: usize) -> Vec<TestSong> {
 }
 
 pub fn songs_with(count: usize, sings: Sings) -> Vec<TestSong> {
+    songs_in(&SPHERE, count, sings)
+}
+
+/// The same songs in another scale. Only the chords differ.
+pub fn songs_in(scale: &Scale, count: usize, sings: Sings) -> Vec<TestSong> {
     let mut draws = Draws::default();
-    (0..count).map(|_| song(&mut draws, sings)).collect()
+    (0..count).map(|_| song(&mut draws, scale, sings)).collect()
 }
 
 /// The song in `songs/`, whose land must have the same bytes on every device.
@@ -89,11 +112,11 @@ pub fn stored_song() -> Song {
     Song::new(0, 0, songs(1)[0].whole_notes()).expect("the notes are valid")
 }
 
-fn song(draws: &mut Draws, sings: Sings) -> TestSong {
-    let mut chords: Vec<Chord> = (0..ALONE).map(|_| draws.chord()).collect();
+fn song(draws: &mut Draws, scale: &Scale, sings: Sings) -> TestSong {
+    let mut chords: Vec<Chord> = (0..ALONE).map(|_| draws.chord(scale)).collect();
     let mut notes: Vec<Lone> = Vec::new();
     for _ in 0..SUNG {
-        chords.push(draws.chord());
+        chords.push(draws.chord(scale));
         let [u, a, b, c] = std::array::from_fn(|_| draws.draw());
         let place = match notes.last() {
             None => {
@@ -271,11 +294,18 @@ pub fn wrongness_removed<const N: usize>(
 /// The wrongness removed from every note of the first songs, for random notes and for the
 /// harshest ones. There is one list for each reach.
 pub fn wrongness<const N: usize>(count: usize, reaches: [usize; N]) -> [[Vec<f64>; N]; 2] {
-    let choir = Choir::reference();
-    let songs = songs(count);
+    wrongness_in(&Choir::reference(), &songs(count), reaches)
+}
+
+/// The same for any choir and songs.
+pub fn wrongness_in<const N: usize>(
+    choir: &Choir,
+    songs: &[TestSong],
+    reaches: [usize; N],
+) -> [[Vec<f64>; N]; 2] {
     let notes: Vec<(&Lone, &Chord)> = songs.iter().flat_map(TestSong::sung).collect();
     let removed = in_parallel(&notes, |(lone, chord)| {
-        wrongness_removed(&choir, chord, lone.pitch, reaches)
+        wrongness_removed(choir, chord, lone.pitch, reaches)
     });
     let list = |of: fn(&Removed<N>) -> Option<[f64; N]>| {
         std::array::from_fn(|i| removed.iter().filter_map(of).map(|r| r[i]).collect())
@@ -328,4 +358,100 @@ pub fn results(count: usize) -> Vec<[Measures; 7]> {
             Measures::of(&globe, &song.from_whole_notes(&globe, &choir), &places),
         ]
     })
+}
+
+/// The chords under the notes of the test songs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Over {
+    /// Random ones, from the scale that suits the choir. The document's targets use these.
+    RandomChords,
+    /// The theme written for the choir.
+    ItsTheme,
+}
+
+/// How a choir does on the document's targets.
+#[derive(Clone, Debug)]
+pub struct Findings {
+    pub songs: usize,
+    /// Median symmetry of the choir alone, and of answered songs.
+    pub symmetry: [f64; 2],
+    /// Songs with a larger river system than the choir's alone, and how much larger it is in
+    /// the median song.
+    pub larger_rivers: usize,
+    pub river_ratio: f64,
+    /// Songs in which the ground where you sing is below average.
+    pub low_ground: usize,
+    /// Songs with less coast when the notes are low than when they are high.
+    pub smoother_when_low: usize,
+    /// Median and worst tenth of the wrongness removed, for random and for harshest notes.
+    pub removed: [[f64; 2]; 2],
+}
+
+impl Findings {
+    /// `rows` has each song's measures for the choir alone, then for random, low and high
+    /// notes, all answered.
+    pub fn new(rows: &[[Measures; 4]], removed: [Vec<f64>; 2]) -> Findings {
+        let median =
+            |value: fn(&[Measures; 4]) -> f64| quantile(rows.iter().map(value).collect(), 0.5);
+        let songs = |holds: fn(&[Measures; 4]) -> bool| rows.iter().filter(|r| holds(r)).count();
+        Findings {
+            songs: rows.len(),
+            symmetry: [median(|r| r[0].symmetry), median(|r| r[1].symmetry)],
+            larger_rivers: songs(|r| r[1].largest_river > r[0].largest_river),
+            river_ratio: median(|r| r[1].largest_river / r[0].largest_river),
+            low_ground: songs(|r| r[1].ground_where_you_sing.is_some_and(|g| g < 0.0)),
+            smoother_when_low: songs(|r| r[2].coast < r[3].coast),
+            removed: removed.map(|r| [0.5, 0.1].map(|share| quantile(r.clone(), share))),
+        }
+    }
+
+    /// Whether each of the document's six targets is met. It counts in 48 songs.
+    pub fn targets(&self) -> [bool; 6] {
+        let at_least = |found: usize, of_48: usize| found * 48 >= of_48 * self.songs;
+        let [random, harshest] = self.removed;
+        [
+            self.symmetry[0] >= 0.98,
+            self.symmetry[1] <= 0.6,
+            at_least(self.larger_rivers, 45) && self.river_ratio >= 3.0,
+            at_least(self.low_ground, 45),
+            at_least(self.smoother_when_low, 40),
+            random[0] >= 0.75 && harshest[0] >= 0.75 && harshest[1] >= 0.4,
+        ]
+    }
+}
+
+/// Tries one of [`crate::recording::CHOIRS`] on the first songs.
+pub fn try_choir((_, choir, theme): (&str, u32, u32), over: Over, count: usize) -> Findings {
+    let globe = Globe::new(Globe::LIVE_DIVISIONS);
+    let choir = Choir::by_number(choir).expect("the choir exists");
+    let theme = Theme::by_number(theme).expect("the theme exists");
+    // Ordinary voices are the ones whose overtones are whole numbers.
+    let ordinary = choir.overtones[1].ratio == 2.0;
+    let scale = if ordinary { &ORDINARY } else { &SPHERE };
+    let songs = [Sings::Random, Sings::Low, Sings::High].map(|sings| {
+        let mut songs = songs_in(scale, count, sings);
+        if over == Over::ItsTheme {
+            for song in &mut songs {
+                song.chords = (0..song.chords.len() as u32)
+                    .map(|b| theme.chord(b))
+                    .collect();
+            }
+        }
+        songs
+    });
+    let numbers: Vec<usize> = (0..count).collect();
+    let rows = in_parallel(&numbers, |&i| {
+        let [random, low, high] = [0, 1, 2].map(|kind: usize| &songs[kind][i]);
+        let sung = lands(
+            &globe,
+            &choir,
+            [random, low, high].map(|song| (song, Reply::Answered)),
+        );
+        let places = random.places();
+        let [random_land, low, high] = sung.map(|land| Measures::of(&globe, &land, &places));
+        let alone = Measures::of(&globe, &random.choir_alone(&globe, &choir), &[]);
+        [alone, random_land, low, high]
+    });
+    let [[random], [harshest]] = wrongness_in(&choir, &songs[0], [16]);
+    Findings::new(&rows, [random, harshest])
 }

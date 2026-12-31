@@ -1,4 +1,4 @@
-//! Turns songs into land.
+//! Turns songs into land and sound.
 //!
 //! The same song must give the same bytes on every device. `no_std` helps to keep
 //! that promise: without the standard library there is no clock, no randomness and
@@ -12,11 +12,15 @@ extern crate alloc;
 
 pub mod answer;
 pub mod choir;
+pub mod conductor;
 pub mod globe;
 pub mod harshness;
 pub mod land;
 pub mod moments;
+pub mod performance;
+mod room;
 pub mod song;
+pub mod sound;
 pub mod theme;
 pub mod vector;
 pub mod vibration;

@@ -6,33 +6,42 @@ use std::process::ExitCode;
 
 use engine::globe::Globe;
 use engine::land::Land;
+use engine::performance::{Performance, Score};
 use engine::song::Song;
 use engine::vector::Vector;
+use tools::in_parallel;
 use tools::measures::{Measures, medians, quantile};
 use tools::picture::{Picture, draw};
-use tools::reference;
+use tools::recording::{self, CHOIRS};
+use tools::reference::{self, Over};
 
 const HELP: &str = "\
 Usage:
   world draw <song file> <picture.png>   Turn a song into a picture of its land
+  world sing <song file> <sound.wav>     Turn a song into sound
+  world listen <folder>                  Make the listening test: each choir, alone and answering
   world measure <song file>              Measure the land of a song
   world show <song file>                 Print a song in words
   world test-song <file>                 Write the first test song to a file
+  world targets [number of songs]        Try every choir on the targets
   world reference [number of songs]      Print the tables of the reference test";
+
+const UNKNOWN: &str = "this engine doesn't know the song's theme or choir";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args[..] {
         ["draw", song, picture] => draw_song(song.as_ref(), picture.as_ref()),
+        ["sing", song, sound] => sing_song(song.as_ref(), sound.as_ref()),
+        ["listen", folder] => listening_test(folder.as_ref()),
         ["measure", song] => measure_song(song.as_ref()),
         ["show", song] => show_song(song.as_ref()),
         ["test-song", file] => write_test_song(file.as_ref()),
         ["reference"] => reference_table(48),
-        ["reference", count] => match count.parse() {
-            Ok(count) if count > 0 => reference_table(count),
-            _ => Err(format!("{count} isn't a number of songs").into()),
-        },
+        ["reference", count] => number_of_songs(count).and_then(reference_table),
+        ["targets"] => targets_table(48),
+        ["targets", count] => number_of_songs(count).and_then(targets_table),
         _ => {
             eprintln!("{HELP}");
             return ExitCode::from(2);
@@ -49,13 +58,20 @@ fn main() -> ExitCode {
 
 type Outcome = Result<(), Box<dyn Error>>;
 
+fn number_of_songs(count: &str) -> Result<usize, Box<dyn Error>> {
+    match count.parse() {
+        Ok(count) if count > 0 => Ok(count),
+        _ => Err(format!("{count} isn't a number of songs").into()),
+    }
+}
+
 fn read_song(file: &Path) -> Result<Song, Box<dyn Error>> {
     let bytes = fs::read(file).map_err(|e| format!("can't read {}: {e}", file.display()))?;
     Ok(Song::decode(&bytes).map_err(|e| format!("{}: {e}", file.display()))?)
 }
 
 fn land_of(globe: &Globe, song: &Song) -> Result<Land, Box<dyn Error>> {
-    Ok(Land::of_song(globe, song).ok_or("this engine doesn't know the song's theme or choir")?)
+    Ok(Land::of_song(globe, song).ok_or(UNKNOWN)?)
 }
 
 fn places(song: &Song) -> Vec<Vector> {
@@ -67,6 +83,36 @@ fn draw_song(file: &Path, picture: &Path) -> Outcome {
     let globe = Globe::new(Globe::LIVE_DIVISIONS);
     let heights = land_of(&globe, &song)?.heights();
     write_png(picture, &draw(&globe, &heights, &places(&song), 700))
+}
+
+fn sing_song(file: &Path, sound: &Path) -> Outcome {
+    let song = read_song(file)?;
+    let score = Score::of_song(&song).ok_or(UNKNOWN)?;
+    write_sound(sound, Performance::new(score, recording::RATE as f64))
+}
+
+fn write_sound(file: &Path, performance: Performance) -> Outcome {
+    let sound = recording::wav(performance)?;
+    fs::write(file, sound).map_err(|e| format!("can't write {}: {e}", file.display()))?;
+    Ok(())
+}
+
+fn listening_test(folder: &Path) -> Outcome {
+    fs::create_dir_all(folder).map_err(|e| format!("can't make {}: {e}", folder.display()))?;
+    let files: Vec<_> = CHOIRS
+        .into_iter()
+        .flat_map(|choir| [(choir, false), (choir, true)])
+        .collect();
+    let results = in_parallel(&files, |&((name, choir, theme), with_voice)| {
+        let kind = if with_voice { "answering" } else { "alone" };
+        let file = folder.join(format!("{name}-{kind}.wav"));
+        let performance = recording::for_listening(choir, theme, with_voice);
+        write_sound(&file, performance).map_err(|error| error.to_string())
+    });
+    for result in results {
+        result?;
+    }
+    Ok(())
 }
 
 fn write_png(file: &Path, picture: &Picture) -> Outcome {
@@ -139,6 +185,38 @@ fn reference_table(count: usize) -> Outcome {
             let [middle, worst] = [0.5, 0.1].map(|share| 100.0 * quantile(values.clone(), share));
             let name = format!("{name}, {semitones} semitones");
             println!("{name:26}{middle:>9.1}%{worst:>9.1}%");
+        }
+    }
+    Ok(())
+}
+
+fn targets_table(count: usize) -> Outcome {
+    println!(
+        "{:24}{:>8}{:>8}{:>8}{:>8}{:>8}{:>8}{:>16}{:>16}  targets",
+        "", "alone", "sung", "rivers", "ratio", "ground", "coast", "random", "harshest"
+    );
+    for choir in CHOIRS {
+        for (over, name) in [
+            (Over::RandomChords, "random"),
+            (Over::ItsTheme, "its theme"),
+        ] {
+            let found = reference::try_choir(choir, over, count);
+            let percents = |[median, worst]: [f64; 2]| {
+                format!("{:.1}% / {:.1}%", 100.0 * median, 100.0 * worst)
+            };
+            let met = found.targets().iter().filter(|&&met| met).count();
+            println!(
+                "{:24}{:>8.3}{:>8.3}{:>8}{:>8.1}{:>8}{:>8}{:>16}{:>16}  {met} of 6",
+                format!("{}, {name}", choir.0),
+                found.symmetry[0],
+                found.symmetry[1],
+                found.larger_rivers,
+                found.river_ratio,
+                found.low_ground,
+                found.smoother_when_low,
+                percents(found.removed[0]),
+                percents(found.removed[1]),
+            );
         }
     }
     Ok(())

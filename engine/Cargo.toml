@@ -1,6 +1,6 @@
 [package]
 name = "engine"
-description = "Turns songs into land. No browser code, no clock, no randomness, no device maths."
+description = "Turns songs into land and sound. No browser code, no clock, no randomness, no device maths."
 edition.workspace = true
 license.workspace = true
 publish.workspace = true

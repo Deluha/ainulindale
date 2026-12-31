@@ -20,9 +20,12 @@ From the root:
 
 ```sh
 cargo fmt && cargo clippy --all-targets -- -D warnings
-cargo test                                             # includes the reference test, about two minutes
+cargo test                                             # includes the reference test, about four minutes
 cargo run -p tools -- reference                        # print the reference test's tables
 cargo run -p tools -- draw songs/test-1.song out.png   # turn a song into a picture
+cargo run -p tools -- sing songs/test-1.song out.wav   # turn a song into sound
+cargo run -p tools -- listen <folder>                  # every choir, alone and answering a lone voice
+cargo run -p tools -- targets                          # try every choir on the targets, about five minutes
 ```
 
 From `web/`:

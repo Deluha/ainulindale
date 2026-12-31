@@ -70,17 +70,21 @@ impl Choir {
     /// The lone note once the choir has moved, with its echo.
     pub fn answer(&self, chord: &Chord, note: f64) -> Vec<Voice> {
         let mut voices = self.landing(&self.answering_chord(chord, note), note);
-        for (pitch, loudness) in [
+        voices.extend(self.echo(note));
+        voices
+    }
+
+    /// The lone note as the choir takes it up, and the note below it.
+    pub fn echo(&self, note: f64) -> [Voice; 2] {
+        [
             (note, ECHO_LOUDNESS),
             (note - self.echo_below, LOWER_ECHO_LOUDNESS),
-        ] {
-            voices.push(Voice {
-                singers: Singers::Echo,
-                pitch,
-                loudness,
-            });
-        }
-        voices
+        ]
+        .map(|(pitch, loudness)| Voice {
+            singers: Singers::Echo,
+            pitch,
+            loudness,
+        })
     }
 
     /// The least harsh chord within reach for a lone note. If none is less harsh than

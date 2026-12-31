@@ -7,7 +7,7 @@ How it works and what has been tested is in the [design document](docs/DESIGN.md
 ## Status
 
 - **Planning finished on 23 December 2026.** Milestone 1 has begun.
-- **Next step:** [1.3, the sound](#milestone-1-one-song-worth-singing-into).
+- **Next step:** [1.3, the sound](#milestone-1-one-song-worth-singing-into). It is built, and all three choirs meet the targets. The owner still has to listen and pick one.
 
 | Phase | What people get | Milestones |
 |---|---|---|
@@ -214,3 +214,8 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-31 | Loudness is heard but doesn't shape the land | The design says a note's effect depends only on its pitch, place, length and chord |
 | 2026-12-31 | List every voice in the air first, then work out the land from that list | The land and the sound can share one list, so what you hear is what shapes the land. The tests check the list, so they know a sung note always gets through |
 | 2026-12-31 | If two answers are equally smooth, the first one tried wins | The choice must be the same on every device |
+| 2026-12-31 | After the opening, the theme changes chord every two beats instead of every beat | When the choir moves in between, it moves because of you |
+| 2026-12-31 | You always hear the choir from the lone voice's spot among the singers | The choir always faces you, so the sound doesn't depend on where on the globe you sing |
+| 2026-12-31 | An answer that is due together with a new chord goes first, and the chord waits half a beat | Otherwise a note sung late in a beat would never be answered |
+| 2026-12-31 | The sphere's theme rests on stacked twelfths and octaves, halved, not on triads | Halved triads are harsh for its voices, and those stacks are the smoothest chords we found |
+| 2026-12-31 | The echo sounds half as loud as the land counts it | At full loudness it would cover the voice it answers |

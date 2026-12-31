@@ -38,8 +38,7 @@ pub fn moments(note: &Note, theme: &Theme) -> Vec<Moment> {
         let weight = so_far as u32 - given;
         given += weight;
 
-        let pitch = note.pitch_after(start - note.start);
-        let chord = theme.chord(start / TICKS_PER_BEAT);
+        let (pitch, chord) = piece(note, theme, start);
         match moments.last_mut() {
             Some(last) if last.pitch == pitch && last.chord == chord => last.weight += weight,
             _ => moments.push(Moment {
@@ -52,4 +51,22 @@ pub fn moments(note: &Note, theme: &Theme) -> Vec<Moment> {
         start = end;
     }
     moments
+}
+
+/// The pitch and the chord of a note at one tick.
+fn piece(note: &Note, theme: &Theme, tick: u32) -> (f64, Chord) {
+    let chord = theme.chord(tick / TICKS_PER_BEAT);
+    (note.pitch_after(tick - note.start), chord)
+}
+
+/// The pitch and the chord of the moment that starts at this tick, if one does. The note
+/// must be sounding.
+pub fn landing_at(note: &Note, theme: &Theme, tick: u32) -> Option<(f64, Chord)> {
+    let now = piece(note, theme, tick);
+    if tick == note.start {
+        return Some(now);
+    }
+    let before = tick.saturating_sub(HALF_BEAT).max(note.start);
+    let lands = tick.is_multiple_of(HALF_BEAT) && now != piece(note, theme, before);
+    lands.then_some(now)
 }

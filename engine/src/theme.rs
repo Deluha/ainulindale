@@ -1,8 +1,77 @@
-//! What the choir sings: one chord on every beat.
+//! What the choir sings: a chord for every beat.
 
 use alloc::vec::Vec;
 
-use crate::choir::Chord;
+use crate::choir::{Chord, PARTS};
+
+/// A chord as a musician would write it, from the lowest part up: a letter and an octave.
+///
+/// The letters stand for pure intervals above C, and `d` is a slightly lower D, which is
+/// pure together with F and A.
+type Written = [&'static str; PARTS];
+
+/// For voices with the overtones of a sphere. It is written in ordinary pure intervals,
+/// and every interval is halved when it is sung.
+///
+/// The smoothest chords for these voices are stacks of √3 and √2, which are written as
+/// twelfths and octaves. The theme starts from one and comes back to it, and the richer
+/// chords in between pull away from it.
+#[rustfmt::skip]
+const OPENING: &[Written] = &[
+    ["C2", "G4", "D6", "D7"], ["A2", "C5", "C6", "G6"], ["F2", "C5", "A5", "A6"],
+    ["d2", "F4", "C6", "C7"], ["G2", "E4", "B5", "B6"],
+];
+#[rustfmt::skip]
+const SUNG: &[Written] = &[
+    ["C2", "G4", "D6", "D7"], ["E2", "B4", "D6", "A6"], ["F2", "C5", "C6", "G6"], ["C3", "A4", "A5", "E6"],
+    ["A2", "C5", "C6", "G6"], ["F2", "G4", "D6", "D7"], ["d2", "F4", "C6", "C7"], ["G2", "E4", "B5", "G6"],
+    ["C2", "G4", "D6", "D7"], ["E2", "A4", "D6", "E7"], ["A2", "C5", "C6", "G7"], ["F2", "C5", "E6", "A7"],
+    ["d2", "A4", "E6", "E7"], ["A2", "G4", "D6", "D7"], ["F2", "D4", "A5", "A6"], ["G2", "E4", "B5", "B6"],
+    ["A2", "E4", "C6", "C7"], ["E2", "G4", "D6", "B6"], ["F2", "C5", "C6", "G6"], ["G2", "E4", "B5", "B6"],
+];
+
+/// For voices with ordinary overtones.
+#[rustfmt::skip]
+const ORDINARY_OPENING: &[Written] = &[
+    ["C2", "G3", "E4", "C5"], ["A2", "E3", "C4", "A4"], ["F2", "C4", "A4", "C5"],
+    ["d3", "A3", "F4", "d5"], ["G2", "B3", "G4", "D5"],
+];
+#[rustfmt::skip]
+const ORDINARY_SUNG: &[Written] = &[
+    ["C3", "G3", "E4", "C5"], ["E2", "B3", "G4", "B4"], ["F2", "C4", "F4", "A4"], ["C3", "G3", "E4", "G4"],
+    ["A2", "E3", "C4", "A4"], ["F2", "F3", "C4", "A4"], ["d3", "A3", "d4", "F4"], ["G2", "G3", "D4", "B4"],
+    ["C3", "G3", "E4", "C5"], ["E3", "G3", "B4", "E5"], ["A2", "C4", "A4", "E5"], ["F2", "C4", "A4", "F5"],
+    ["d3", "A3", "F4", "d5"], ["A2", "C4", "E4", "C5"], ["F2", "C4", "F4", "A4"], ["G2", "G3", "D4", "B4"],
+    ["A2", "E3", "C4", "C5"], ["E2", "G3", "E4", "B4"], ["F2", "C4", "F4", "A4"], ["G2", "G3", "D4", "B4"],
+];
+
+/// Where both themes put C2, in cents above 55 Hz. It is an ordinary C.
+const LOWEST_C: f64 = 300.0;
+
+fn ordinary_pitch(note: &str) -> f64 {
+    LOWEST_C + cents_above_c2(note)
+}
+
+fn sphere_pitch(note: &str) -> f64 {
+    LOWEST_C + cents_above_c2(note) / 2.0
+}
+
+fn cents_above_c2(note: &str) -> f64 {
+    let bytes = note.as_bytes();
+    let ratio = match bytes[0] {
+        b'C' => 1.0,
+        b'd' => 10.0 / 9.0,
+        b'D' => 9.0 / 8.0,
+        b'E' => 5.0 / 4.0,
+        b'F' => 4.0 / 3.0,
+        b'G' => 3.0 / 2.0,
+        b'A' => 5.0 / 3.0,
+        b'B' => 15.0 / 8.0,
+        _ => panic!("a note starts with a letter from A to G, or d"),
+    };
+    let octave = bytes[1] as f64 - b'2' as f64;
+    1200.0 * (octave + libm::log2(ratio))
+}
 
 pub struct Theme {
     /// The first beats, in which the choir sings alone and shapes the land.
@@ -15,7 +84,13 @@ impl Theme {
     /// Finds a theme by the number stored in a song.
     pub fn by_number(number: u32) -> Option<Theme> {
         match number {
-            0 => Some(Theme::stand_in()),
+            0 => Some(Theme::first_test_song()),
+            1 => Some(Theme::written(OPENING, SUNG, sphere_pitch)),
+            2 => Some(Theme::written(
+                ORDINARY_OPENING,
+                ORDINARY_SUNG,
+                ordinary_pitch,
+            )),
             _ => None,
         }
     }
@@ -30,9 +105,28 @@ impl Theme {
         }
     }
 
-    /// The chords of the first song in the reference test. They stand in until step 1.3 of
-    /// the roadmap writes a real theme.
-    fn stand_in() -> Theme {
+    /// The chord the theme starts from, and comes home to when the song ends.
+    pub fn home(&self) -> Chord {
+        self.alone[0]
+    }
+
+    /// How many beats it takes to sing all of it once.
+    pub fn beats(&self) -> u32 {
+        (self.alone.len() + self.accompanying.len()) as u32
+    }
+
+    fn written(opening: &[Written], sung: &[Written], pitch: fn(&str) -> f64) -> Theme {
+        let chord = |notes: &Written| notes.map(pitch);
+        Theme {
+            alone: opening.iter().map(chord).collect(),
+            // Once you have a voice, each chord stays for two beats. When the choir moves in
+            // between, it moves because of you.
+            accompanying: sung.iter().flat_map(|c| [chord(c); 2]).collect(),
+        }
+    }
+
+    /// The chords of the first song in the reference test, for tests.
+    fn first_test_song() -> Theme {
         Theme {
             alone: Vec::from([
                 [1126.5, 2677.5, 3119.5, 3719.5],
