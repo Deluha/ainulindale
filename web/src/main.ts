@@ -108,7 +108,8 @@ function canSing(): boolean {
 }
 
 function become(next: State): void {
-  letGo();
+  // Whoever is turning the globe can go on.
+  endNotes();
   state = next;
   document.body.dataset.state = next;
   start.hidden = next !== "start";

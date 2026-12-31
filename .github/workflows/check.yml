@@ -45,6 +45,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npx playwright install --with-deps chromium firefox webkit
-      # Firefox only draws in 3D with a screen, so it gets one that nobody sees.
-      - run: sudo apt-get install -y xvfb libegl1 libgl1 libglx-mesa0 libgl1-mesa-dri
+      # Firefox only draws in 3D with a screen, and only sings with a sound card. It gets one
+      # of each that nobody sees or hears.
+      - run: sudo apt-get install -y xvfb libegl1 libgl1 libglx-mesa0 libgl1-mesa-dri pulseaudio
+      - run: pulseaudio --start --exit-idle-time=-1 --load="module-null-sink"
       - run: xvfb-run --auto-servernum npm test

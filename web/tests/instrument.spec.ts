@@ -41,6 +41,19 @@ test.beforeEach(({ page }) => {
   page.on("pageerror", (error) => console.log(`the page failed: ${error}`));
 });
 
+test.afterEach(async ({ page }, { status, expectedStatus }) => {
+  if (status === expectedStatus) return;
+  const found = page.evaluate(() => ({
+    state: document.body.dataset.state,
+    hint: document.querySelector("#hint")?.textContent,
+    sound: instrument["audio"]?.context.state,
+    time: instrument["audio"]?.context.currentTime,
+    health: instrument.health,
+  }));
+  const tooLong = new Promise((next) => setTimeout(next, 10_000, "nothing, the page is stuck"));
+  console.log("the page has", await Promise.race([found, tooLong]).catch(String));
+});
+
 /** Waits for the choir to finish its opening. */
 async function waitForYourTurn(page: Page): Promise<void> {
   await expect(page.locator("#hint")).toContainText("Now you", { timeout: 40_000 });
