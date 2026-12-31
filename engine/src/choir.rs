@@ -2,6 +2,7 @@
 
 use alloc::vec::Vec;
 
+use crate::sound::Manner;
 use crate::vector::{Rotation, Vector, dot, unit};
 
 pub const PARTS: usize = 4;
@@ -32,6 +33,8 @@ pub struct Choir {
     pub overtones: [Overtone; OVERTONES],
     /// How far below the lone note the choir sings its second echo, in cents.
     pub echo_below: f64,
+    /// How it sings, as far as only the ear can tell.
+    pub manner: Manner,
 }
 
 impl Choir {
@@ -39,12 +42,30 @@ impl Choir {
     pub fn by_number(number: u32) -> Option<Choir> {
         match number {
             0 => Some(Choir::reference()),
+            1 => Some(Choir::glass()),
+            2 => Some(Choir::ordinary()),
             _ => None,
         }
     }
 
     /// The choir of the reference test in `docs/DESIGN.md`, with 6, 8, 12 and 48 singers.
+    /// Its voices ring like bells, with the overtones of a sphere.
     pub fn reference() -> Choir {
+        Choir::new(sphere_overtone, 0.72, 951.0, Manner::BELLS)
+    }
+
+    /// The same overtones, but the higher ones are much softer.
+    pub fn glass() -> Choir {
+        Choir::new(sphere_overtone, 0.5, 951.0, Manner::GLASS)
+    }
+
+    /// The overtones of human voices, for ordinary scales.
+    pub fn ordinary() -> Choir {
+        Choir::new(|k| k, 0.72, 1200.0, Manner::VOICES)
+    }
+
+    /// Each overtone has `fade` times the loudness of the one below.
+    fn new(ratio: fn(f64) -> f64, fade: f64, echo_below: f64, manner: Manner) -> Choir {
         let mut loudness = 1.0;
         Choir {
             parts: [
@@ -54,15 +75,15 @@ impl Choir {
                 one_of_each_pair([1.0, 2.0, 0.35]),
             ],
             overtones: core::array::from_fn(|i| {
-                let k = (i + 1) as f64;
                 let overtone = Overtone {
-                    ratio: libm::sqrt(k * (k + 1.0) / 2.0),
+                    ratio: ratio((i + 1) as f64),
                     loudness,
                 };
-                loudness *= 0.72;
+                loudness *= fade;
                 overtone
             }),
-            echo_below: 951.0,
+            echo_below,
+            manner,
         }
     }
 
@@ -96,6 +117,11 @@ impl Choir {
     pub fn facing(voice: Vector) -> Rotation {
         Rotation::shortest(Choir::place_of_voice(), voice)
     }
+}
+
+/// The natural pitches of a sphere, relative to the lowest.
+fn sphere_overtone(k: f64) -> f64 {
+    libm::sqrt(k * (k + 1.0) / 2.0)
 }
 
 /// The frequency of a pitch in cents, in units of 55 Hz.

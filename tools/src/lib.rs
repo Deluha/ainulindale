@@ -2,6 +2,7 @@
 
 pub mod measures;
 pub mod picture;
+pub mod recording;
 pub mod reference;
 
 /// Runs `work` on every item, on all processors, and keeps the order.

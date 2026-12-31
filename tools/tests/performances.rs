@@ -2,10 +2,12 @@
 //! removed, and the choir always answers.
 
 use engine::answer::{ECHO_LOUDNESS, LOWER_ECHO_LOUDNESS, Singers, VOICE_LOUDNESS, Voice};
-use engine::choir::Choir;
+use engine::choir::{Choir, Chord};
+use engine::conductor::Line;
 use engine::globe::Globe;
 use engine::land::Land;
-use engine::moments::moments;
+use engine::moments::{Moment, moments};
+use engine::performance::Score;
 use engine::song::{Bend, HALF_BEAT, MAX_CENTS, MAX_LOUDNESS, Note, Song, TICKS_PER_BEAT};
 use engine::theme::Theme;
 use engine::vibration::Stance;
@@ -155,5 +157,98 @@ fn ten_thousand_performances_keep_every_note() {
             }
             assert_eq!(Land::of_song(&globe, &song), Some(land));
         }
+    });
+}
+
+/// Every tick of a performance is heard as it was sung, and every landing is answered on
+/// the next half-beat.
+fn assert_performed(number: u32, sung: &[Note]) {
+    let theme_number = number % 3;
+    let choir = || Choir::by_number(number % 3).unwrap();
+    let theme = || Theme::by_number(theme_number).unwrap();
+    let mut notes = sung.to_vec();
+    notes.sort();
+    let mut landings: Vec<(usize, Moment)> = Vec::new();
+    for (i, note) in notes.iter().enumerate() {
+        landings.extend(moments(note, &theme()).into_iter().map(|m| (i, m)));
+    }
+    landings.sort_by_key(|&(i, moment)| (moment.start, i));
+
+    let mut score = Score::new(choir(), theme(), &notes, 5);
+    let (choir, theme) = (choir(), theme());
+    let mut heard_chord: Option<Chord> = None;
+    let mut answered = 0;
+    for tick in 0.. {
+        score.step();
+        if score.is_over() {
+            break;
+        }
+        let sings = score.sings();
+        let lone: Vec<(Line, Voice)> = sings
+            .iter()
+            .copied()
+            .filter(|(_, voice)| voice.singers == Singers::Lone)
+            .collect();
+        let expected: Vec<(Line, Voice)> = notes
+            .iter()
+            .enumerate()
+            .filter(|(_, note)| (note.start..note.end()).contains(&tick))
+            .map(|(i, note)| {
+                let voice = Voice {
+                    singers: Singers::Lone,
+                    pitch: note.pitch_after(tick - note.start),
+                    loudness: VOICE_LOUDNESS * note.loudness as f64 / 100.0,
+                };
+                (Line::Lone(i), voice)
+            })
+            .collect();
+        assert_eq!(lone, expected);
+
+        let voice = |line: Line| sings.iter().find(|(l, _)| *l == line).map(|(_, v)| *v);
+        let chord: Chord = std::array::from_fn(|part| voice(Line::Part(part)).unwrap().pitch);
+        if !tick.is_multiple_of(HALF_BEAT) {
+            assert_eq!(
+                heard_chord,
+                Some(chord),
+                "the choir moved between half-beats"
+            );
+            continue;
+        }
+        heard_chord = Some(chord);
+        let landed: Vec<_> = landings
+            .iter()
+            .filter(|(_, m)| (tick.saturating_sub(HALF_BEAT)..tick).contains(&m.start))
+            .collect();
+        for (i, moment) in &landed {
+            // Several notes of one singer can land within a half-beat. Each note's latest
+            // pitch is the one that is echoed.
+            let latest = landed.iter().rfind(|(other, _)| other == i).unwrap();
+            if latest.1 != *moment {
+                continue;
+            }
+            let answer = choir.answer(&moment.chord, moment.pitch);
+            assert_eq!(voice(Line::Echo(*i)), Some(answer[5]));
+            assert_eq!(voice(Line::LowerEcho(*i)), Some(answer[6]));
+            answered += 1;
+        }
+        match landed.last() {
+            Some((_, last)) => {
+                assert_eq!(chord, choir.answering_chord(&last.chord, last.pitch));
+            }
+            // With nothing new to answer, the choir can only stay or go on with the theme.
+            None if tick == 0 => assert_eq!(chord, theme.chord(0)),
+            None => {}
+        }
+    }
+    assert_eq!(answered, landings.len(), "a landing was never answered");
+}
+
+#[test]
+fn performances_are_heard_as_they_were_sung() {
+    let mut draws = Draws::default();
+    let performances: Vec<(u32, Vec<Note>)> =
+        (0..600).map(|i| (i, performance(&mut draws))).collect();
+    tools::in_parallel(&performances, |(number, sung)| {
+        assert_performed(*number, sung)
     });
 }
