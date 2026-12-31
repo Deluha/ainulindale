@@ -6,8 +6,8 @@ How it works and what has been tested is in the [design document](docs/DESIGN.md
 
 ## Status
 
-- **Planning finished on 23 December 2026.** Nothing is built yet.
-- **Next step:** [1.1, the land](#milestone-1-one-song-worth-singing-into).
+- **Planning finished on 23 December 2026.** Milestone 1 has begun.
+- **Next step:** [1.2, the answer](#milestone-1-one-song-worth-singing-into).
 
 | Phase | What people get | Milestones |
 |---|---|---|
@@ -47,7 +47,7 @@ Each of these is cheap to do from the start and expensive to add later.
 
 The smallest version in which your voice, the choir's answer and the land all work together. It tells us whether the idea moves people.
 
-- [ ] **1.1 The land.** Set up the project, its tests and automatic checks. Build the song format, the choir that turns to face you, and the land rule. Add a command that turns a song file into a picture.\
+- [x] **1.1 The land.** Set up the project, its tests and automatic checks. Build the song format, the choir that turns to face you, and the land rule. Add a command that turns a song file into a picture.\
   *Done when* the numbers for "choir alone" and "random note, unanswered" come within 3% of the design document's [table](docs/DESIGN.md#results), and one song gives identical bytes on Linux and in a browser.
 - [ ] **1.2 The answer.** The choir checks every chord within reach, moves, and echoes your note. The land records both the landing and the answer.\
   *Done when* the rest of that table comes within 3% too, and 10,000 random performances never change or lose a sung note.
@@ -208,3 +208,7 @@ Music written by AI, recordings of people's voices, advertising, and a version t
 | 2026-12-23 | After the theme, only your notes shape the land | When the choir's own pattern kept adding up during pauses, someone who sang only half the time got the crystal back |
 | 2026-12-23 | The apps play sound through the phone, not the web page | Reported delays in Android browsers are too long for an instrument |
 | 2026-12-23 | Never store recordings | Privacy, and less to moderate |
+| 2026-12-31 | Add up the land in whole numbers | Ordinary sums depend on their order. These don't, so voices can join in any order and a note can be edited without leaving a trace |
+| 2026-12-31 | Cut notes at the song's half-beats, and count each piece at its starting pitch | One rule covers held and sliding notes, and it fits a choir that answers on the half-beat |
+| 2026-12-31 | Count time in ticks, 240 to a beat | The tempo can still change without changing any land |
+| 2026-12-31 | Loudness is heard but doesn't shape the land | The design says a note's effect depends only on its pitch, place, length and chord |

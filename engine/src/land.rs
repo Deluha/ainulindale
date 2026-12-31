@@ -1,0 +1,115 @@
+//! The land: the stillness of every moment, added up.
+
+use alloc::vec;
+use alloc::vec::Vec;
+
+use crate::choir::Choir;
+use crate::globe::Globe;
+use crate::moments::moments;
+use crate::song::{Note, Song, TICKS_PER_BEAT};
+use crate::theme::Theme;
+use crate::vibration::Stance;
+
+/// The sea covers this share of the globe.
+const SEA_SHARE: f64 = 0.65;
+
+/// The land while it grows. Sums are whole numbers, so notes can be added in any order
+/// and give exactly the same land.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Land {
+    totals: Vec<i64>,
+}
+
+/// The finished shape of a land.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Heights {
+    /// Above sea level, for every place. The sea floor is negative.
+    pub above_sea: Vec<f64>,
+    /// How far sea level lies above the average height of the globe.
+    pub sea_level: f64,
+}
+
+impl Land {
+    pub fn new(globe: &Globe) -> Land {
+        Land {
+            totals: vec![0; globe.places.len()],
+        }
+    }
+
+    /// The land of a whole song. Returns nothing if this engine doesn't know the song's
+    /// theme or choir.
+    pub fn of_song(globe: &Globe, song: &Song) -> Option<Land> {
+        let theme = Theme::by_number(song.theme)?;
+        let choir = Choir::by_number(song.choir)?;
+        let mut land = Land::new(globe);
+        land.add_theme(globe, &choir, &theme);
+        for note in song.notes() {
+            land.add_note(globe, &choir, &theme, note);
+        }
+        Some(land)
+    }
+
+    /// Adds the opening, in which the choir sings alone.
+    pub fn add_theme(&mut self, globe: &Globe, choir: &Choir, theme: &Theme) {
+        let stance = Stance::alone(globe, choir);
+        for chord in &theme.alone {
+            self.add(&stance.stillness(chord, None), 2 * TICKS_PER_BEAT);
+        }
+    }
+
+    /// Adds everything one note does to the land.
+    pub fn add_note(&mut self, globe: &Globe, choir: &Choir, theme: &Theme, note: &Note) {
+        let stance = Stance::facing(globe, choir, note.place());
+        for moment in moments(note, theme) {
+            // Half of a moment is how it lands and half is the answer. Until step 1.2
+            // of the roadmap there is no answer, so the landing counts twice.
+            let landed = stance.stillness(&moment.chord, Some(moment.pitch));
+            self.add(&landed, 2 * moment.weight);
+        }
+    }
+
+    /// Adds the stillness of every place, counted `weight` times.
+    pub fn add(&mut self, stillness: &[i32], weight: u32) {
+        assert_eq!(self.totals.len(), stillness.len());
+        for (total, &s) in self.totals.iter_mut().zip(stillness) {
+            *total += s as i64 * weight as i64;
+        }
+    }
+
+    /// Scales the land so that its heights have an average of 0 and a standard deviation
+    /// of 1, then measures them from sea level.
+    pub fn heights(&self) -> Heights {
+        let count = self.totals.len();
+        let sum: i128 = self.totals.iter().map(|&t| t as i128).sum();
+        let mut heights: Vec<f64> = self
+            .totals
+            .iter()
+            .map(|&t| (t as i128 * count as i128 - sum) as f64)
+            .collect();
+        let variance = heights.iter().map(|h| h * h).sum::<f64>() / count as f64;
+        if variance > 0.0 {
+            let deviation = libm::sqrt(variance);
+            for h in &mut heights {
+                *h /= deviation;
+            }
+        }
+        let sea_level = quantile(&heights, SEA_SHARE);
+        for h in &mut heights {
+            *h -= sea_level;
+        }
+        Heights {
+            above_sea: heights,
+            sea_level,
+        }
+    }
+}
+
+/// The value that a share of all values lie below, between two values if need be.
+fn quantile(values: &[f64], share: f64) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_unstable_by(f64::total_cmp);
+    let position = share * (sorted.len() - 1) as f64;
+    let below = position as usize;
+    let above = (below + 1).min(sorted.len() - 1);
+    sorted[below] + (position - below as f64) * (sorted[above] - sorted[below])
+}
