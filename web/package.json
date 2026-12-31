@@ -1,0 +1,19 @@
+{
+  "name": "web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "engine": "cargo build --release --target wasm32-unknown-unknown -p engine-wasm",
+    "check": "tsc",
+    "pretest": "npm run engine -- --locked",
+    "test": "playwright test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}

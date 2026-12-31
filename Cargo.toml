@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = ["engine", "tools", "web/wasm"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+publish = false
+version = "0.0.0"
+
+[workspace.dependencies]
+engine = { path = "engine" }
+
+# The reference test works through thousands of notes, so tests are optimised too.
+[profile.dev]
+opt-level = 3

@@ -1,0 +1,13 @@
+[package]
+name = "engine-wasm"
+description = "The engine's doors for the browser"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+version.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+engine.workspace = true

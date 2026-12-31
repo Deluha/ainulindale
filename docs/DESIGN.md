@@ -1,6 +1,6 @@
 # Design
 
-This is the detail behind the [roadmap](../ROADMAP.md): what we are building, how it works, and what has been tested. Nothing is built yet. "Tested" means a throwaway simulation run while planning, on 23 December 2026. The [reference test](#reference-test) gives the exact settings for the main results, so they can be repeated.
+This is the detail behind the [roadmap](../ROADMAP.md): what we are building, how it works, and what has been tested. The [roadmap](../ROADMAP.md#status) says how much of it is built. Unless it says otherwise, "tested" means a throwaway simulation run while planning, on 23 December 2026. The [reference test](#reference-test) gives the exact settings for the main results, so they can be repeated.
 
 ## The idea
 
@@ -67,6 +67,8 @@ Whether your note is "right" or "wrong" hardly matters. A note that clashes give
 **The choir always faces you.** Wherever you sing from, all the singers turn together until you stand at the same spot among them. That spot lies off every line of the choir's symmetry, so any note of yours breaks the pattern, wherever you stand. This matters more than it seems. If the singers stood still, their pattern would add up beat after beat while yours averaged out, and the crystal would slowly come back.
 
 **After the theme, only your notes shape the land.** Pauses leave it as it is, so take your time. Each note counts by its length, but never as less than half a beat, so a quick tap still leaves a mark. Half of that goes to how it lands against the choir, and half to the choir's answer. A held note lands again whenever the choir's chord changes, and a sliding note counts as a new pitch every half-beat.
+
+The engine cuts every note at the half-beats of the song, not of the note. Each piece takes the pitch it starts with and the chord it starts under, and neighbouring pieces that share both count as one. If you sing on past the end of the theme's chords, the ones after the opening start again. How loudly you sing is heard but doesn't shape the land: in the sums, the lone voice always has loudness 2.
 
 **Every note stands on its own.** What a note does to the land depends only on its pitch, its place, its length and the chord it meets. The land is the theme and all the notes, added up. So changing one note never disturbs what the others did, and in the shared world it doesn't matter who joined first.
 
@@ -136,15 +138,16 @@ A starting point, for the owner to approve in step 2.2:
 | Part | Language | Job |
 |---|---|---|
 | `engine/` | Rust | Songs, choir, land, sound and the ages |
-| `web/` | TypeScript, WebGL2 | The site: globe, controls, saving, sharing |
+| `tools/` | Rust | The `world` command, which draws and measures songs, and the reference test |
+| `web/` | TypeScript, WebGL2 | The site: globe, controls, saving, sharing. `web/wasm/` is the engine's way into the browser |
 | `songs/` | data | Themes and test songs |
 | `voices/` | data | One file per contributor, from milestone 5 |
 | `app/` | chosen in step 7.2 | The phone apps, phase 2 |
 | `server/` | chosen in step 9.1 | Accounts and library, phase 3 |
 
-**Rules for the engine.** It contains no browser code, no clock, no source of randomness, and none of the device's own maths functions.
+**Rules for the engine.** It contains no browser code, no clock, no source of randomness, and none of the device's own maths functions. It is built without Rust's standard library, so using any of these by accident doesn't compile.
 
-The last rule matters more than it looks. We ran 300,000 values each of sine, exponential, logarithm and power through Rust's built-in versions, once as a Linux program and once as WebAssembly, in Node and in Chromium. All four gave different bits. The `libm` package gave identical bits for all four, and so did a whole land calculation that used only `libm`. Safari, Firefox and phone processors are still untested.
+The last rule matters more than it looks. We ran 300,000 values each of sine, exponential, logarithm and power through Rust's built-in versions, once as a Linux program and once as WebAssembly, in Node and in Chromium. All four gave different bits. The `libm` package gave identical bits for all four, and so did a whole land calculation that used only `libm`. The automatic checks now compare a whole song's land, byte for byte, in Chromium, Firefox and WebKit, and on Intel and ARM processors. They also compare the sums before rounding, where the smallest difference in the maths shows. Real phones are still untested.
 
 **Building for the browser.** `rustup target add wasm32-unknown-unknown` followed by a plain `cargo build` was enough. No extra tools were needed, and the test file was 56 KB.
 
@@ -157,11 +160,15 @@ The last rule matters more than it looks. We ran 300,000 values each of sine, ex
 
 Start the live land at 10,242 places, which is an evenly divided icosahedron. Seen from inside the choir, you always stand at the same spot. So much of the work can be done once, in advance, and then turned into place. Use a finer grid after the song ends, when nothing has to keep up with the music. Settle the size on real phones in step 1.5, before any links exist, because changing it later changes every world.
 
+**Adding up exactly.** The engine rounds the stillness of each place to whole steps of 2⁻²⁰ before adding. Whole numbers give the same total in any order, so voices can join in any order, and a note can be taken out again without a trace.
+
 **Sound and land run separately** and talk by messages. Shared memory between them would need server settings that GitHub Pages doesn't offer.
 
 **WebGL2, not WebGPU.** The browser in our cloud sessions runs WebGL2 as it is, and WebGPU only with special flags. Those sessions have no graphics card, so smoothness has to be judged on the owner's own devices.
 
-**A song file** holds whole numbers only: the engine version, the theme, the choir, and for each note its singer, start, length, pitch, loudness, latitude and longitude. Pitch is in cents, and places are in hundredths of a degree. A note that slides also keeps its pitch at each bend. The singer is a number, so that a song can hold several lone voices later. The choir's answer isn't stored, because the engine works it out again. A hundred plain notes come to about 1,000 bytes.
+**A song file** holds whole numbers only: the engine version, the theme, the choir, and for each note its singer, start, length, pitch, loudness, latitude and longitude. Pitch is in cents, and places are in hundredths of a degree. Time is in ticks, 240 to a beat, so changing the tempo doesn't change the land. A note that slides also keeps its pitch at each bend, and moves evenly in between. The singer is a number, so that a song can hold several lone voices later. The choir's answer isn't stored, because the engine works it out again. A hundred plain notes come to at most about 1,100 bytes. `engine/src/song.rs` describes the bytes.
+
+There are limits, so that a broken or hostile file can't break the sums: 16,384 notes, about nine hours, and ten octaves either side of 55 Hz. A song outside them is refused as a whole. No note is ever quietly left out. The limits don't bound the time a song takes: a small file can still hold days of work. So the page must be able to stop a song from a link (step 2.4), and the checks need a limit of their own for a stranger's file (step 5.1).
 
 A song's identity comes from these contents, so merging two devices means adding up their songs. Its name, the song it grew from and any kept histories are stored beside it and don't change its identity.
 
@@ -209,7 +216,7 @@ Steps 1.1 and 1.2 rebuild this, so we know the engine behaves like the thing we 
 
 - A part's singers stand at every place you get by reordering three numbers and changing their signs, scaled to length 1. `(1, 0, 0)` gives 6 singers, `(1, 1, 1)` gives 8, `(1, 1, 0)` gives 12 and `(1, 2, 0.35)` gives 48.
 - For each overtone, a part's movement is the sum over its singers, divided by the square root of their number, times the loudness of that overtone. Each part has loudness 1. The lone voice is one singer with loudness 2.
-- The choir always faces the lone voice. Seen from inside the choir, the voice always stands at `(1, 2, 3)`, scaled to length 1. So for each sung note, take the singers' starting places and turn them by the shortest rotation that carries `(1, 2, 3)` to the place of the voice. While the choir is alone, nobody turns. (A voice exactly opposite has no single shortest rotation, so the engine must settle that by a fixed rule. It never happens in this test.)
+- The choir always faces the lone voice. Seen from inside the choir, the voice always stands at `(1, 2, 3)`, scaled to length 1. So for each sung note, take the singers' starting places and turn them by the shortest rotation that carries `(1, 2, 3)` to the place of the voice. While the choir is alone, nobody turns. (A voice exactly opposite has no single shortest rotation. Then the engine turns the choir half way round, in the plane that holds the z axis. It never happens in this test.)
 
 ### The test songs
 
@@ -268,6 +275,8 @@ Medians over songs 1 to 48. An engine that follows this recipe should come withi
 | Low note, answered | 0.213 | 5.403 | 2.979 | 51.1% | 0.510 | −0.383 |
 | High note, answered | 0.319 | 4.008 | 3.206 | 74.8% | 0.691 | −0.545 |
 | Random note, answered, from one spot | −0.076 | 3.486 | 1.546 | 63.1% | 0.496 | −3.303 |
+
+The engine gives the same numbers to three decimals for the first two rows, apart from the choir's coast, which came out at 0.859. With the songs stored as whole numbers, they move by less than 1%.
 
 If they don't match, start with song 1. Its first chord is 1126.5, 2677.5, 3119.5 and 3719.5 cents. Its first lone note is 3988.87 cents, sung from (0.6571, −0.4879, 0.5746) against 566.5, 2759.5, 3068.5 and 4177.5. The choir answers with 441.5, 2434.5, 3393.5 and 4577.5, and harshness falls from 1.5656 to 0.8788. The whole song gives:
 
