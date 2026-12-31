@@ -53,14 +53,17 @@ impl Measures {
     }
 }
 
-pub fn median(mut values: Vec<f64>) -> f64 {
+pub fn median(values: Vec<f64>) -> f64 {
+    quantile(values, 0.5)
+}
+
+/// The value that a share of all values lie below, between two values if need be.
+pub fn quantile(mut values: Vec<f64>, share: f64) -> f64 {
     values.sort_by(f64::total_cmp);
-    let half = values.len() / 2;
-    if values.len() % 2 == 1 {
-        values[half]
-    } else {
-        (values[half - 1] + values[half]) / 2.0
-    }
+    let position = share * (values.len() - 1) as f64;
+    let below = position as usize;
+    let above = (below + 1).min(values.len() - 1);
+    values[below] + (position - below as f64) * (values[above] - values[below])
 }
 
 /// The median of each measure over several songs.

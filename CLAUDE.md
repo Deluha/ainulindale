@@ -20,8 +20,8 @@ From the root:
 
 ```sh
 cargo fmt && cargo clippy --all-targets -- -D warnings
-cargo test                                             # includes the reference test, about half a minute
-cargo run -p tools -- reference                        # print the reference test's table
+cargo test                                             # includes the reference test, about two minutes
+cargo run -p tools -- reference                        # print the reference test's tables
 cargo run -p tools -- draw songs/test-1.song out.png   # turn a song into a picture
 ```
 

@@ -6,6 +6,7 @@ use alloc::vec::Vec;
 
 use crate::choir::Choir;
 use crate::globe::Globe;
+use crate::harshness::harshness;
 use crate::moments::moments;
 use crate::song::{Note, Song, TICKS_PER_BEAT};
 use crate::theme::Theme;
@@ -54,7 +55,7 @@ impl Land {
     pub fn add_theme(&mut self, globe: &Globe, choir: &Choir, theme: &Theme) {
         let stance = Stance::alone(globe, choir);
         for chord in &theme.alone {
-            self.add(&stance.stillness(chord, None), 2 * TICKS_PER_BEAT);
+            self.add(&stance.stillness(&choir.alone(chord)), 2 * TICKS_PER_BEAT);
         }
     }
 
@@ -68,10 +69,10 @@ impl Land {
             *weights.entry(key).or_default() += moment.weight;
         }
         for ((pitch, chord), weight) in weights {
-            // Half of a moment is how it lands and half is the answer. Until step 1.2
-            // of the roadmap there is no answer, so the landing counts twice.
-            let landed = stance.stillness(&chord.map(f64::from_bits), Some(f64::from_bits(pitch)));
-            self.add(&landed, 2 * weight);
+            let (pitch, chord) = (f64::from_bits(pitch), chord.map(f64::from_bits));
+            // Half of a moment is how it lands, and half is the answer.
+            self.add(&stance.stillness(&choir.landing(&chord, pitch)), weight);
+            self.add(&stance.stillness(&choir.answer(&chord, pitch)), weight);
         }
     }
 
@@ -111,7 +112,7 @@ impl Land {
     }
 }
 
-/// The stillness of every note's first moment, added up without rounding. It isn't a land.
+/// The stillness of every note's first moment, landing and answer, and its harshness, added up without rounding. It isn't a land.
 /// It exists to be compared between devices: the smallest difference in their maths
 /// shows here, where the land's rounding would hide it.
 pub fn unrounded_check(globe: &Globe, song: &Song) -> Option<Vec<f64>> {
@@ -121,9 +122,17 @@ pub fn unrounded_check(globe: &Globe, song: &Song) -> Option<Vec<f64>> {
     for note in song.notes() {
         let stance = Stance::facing(globe, &choir, note.place());
         let chord = theme.chord(note.start / TICKS_PER_BEAT);
-        let stillness = stance.unrounded_stillness(&chord, Some(note.pitch as f64));
-        for (sum, s) in sums.iter_mut().zip(stillness) {
-            *sum += s;
+        let pitch = note.pitch as f64;
+        for voices in [choir.landing(&chord, pitch), choir.answer(&chord, pitch)] {
+            // Harshness only picks the chord, which would hide small differences too.
+            let pitches: Vec<f64> = voices.iter().map(|voice| voice.pitch).collect();
+            let harshness = harshness(&choir.overtones, &pitches);
+            for sum in &mut sums {
+                *sum += harshness;
+            }
+            for (sum, s) in sums.iter_mut().zip(stance.unrounded_stillness(&voices)) {
+                *sum += s;
+            }
         }
     }
     Some(sums)

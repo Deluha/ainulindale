@@ -158,6 +158,8 @@ The last rule matters more than it looks. We ran 300,000 values each of sine, ex
 | 10,000 | 47 ms | 61 ms |
 | 40,000 | 164 ms | 236 ms |
 
+The engine now takes about 27 ms for a whole one-beat note at 10,242 places, landing and answer together, and about 50 ms in Chromium. Half of that goes into turning the choir, and about 3.5 ms into finding the answer.
+
 Start the live land at 10,242 places, which is an evenly divided icosahedron. Seen from inside the choir, you always stand at the same spot. So much of the work can be done once, in advance, and then turned into place. Use a finer grid after the song ends, when nothing has to keep up with the music. Settle the size on real phones in step 1.5, before any links exist, because changing it later changes every world.
 
 **Adding up exactly.** The engine rounds the stillness of each place to whole steps of 2⁻²⁰ before adding. Whole numbers give the same total in any order, so voices can join in any order, and a note can be taken out again without a trace.
@@ -276,7 +278,7 @@ Medians over songs 1 to 48. An engine that follows this recipe should come withi
 | High note, answered | 0.319 | 4.008 | 3.206 | 74.8% | 0.691 | −0.545 |
 | Random note, answered, from one spot | −0.076 | 3.486 | 1.546 | 63.1% | 0.496 | −3.303 |
 
-The engine gives the same numbers to three decimals for the first two rows, apart from the choir's coast, which came out at 0.859. With the songs stored as whole numbers, they move by less than 1%.
+The engine gives the same numbers to three decimals, apart from the choir's coast, which came out at 0.859. It also matches the table of [wrongness removed](#the-answer) to the percent, and meets every [target](#targets). With the songs stored as whole numbers, the third row moves by less than 2%.
 
 If they don't match, start with song 1. Its first chord is 1126.5, 2677.5, 3119.5 and 3719.5 cents. Its first lone note is 3988.87 cents, sung from (0.6571, −0.4879, 0.5746) against 566.5, 2759.5, 3068.5 and 4177.5. The choir answers with 441.5, 2434.5, 3393.5 and 4577.5, and harshness falls from 1.5656 to 0.8788. The whole song gives:
 

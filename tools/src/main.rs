@@ -4,12 +4,11 @@ use std::io::BufWriter;
 use std::path::Path;
 use std::process::ExitCode;
 
-use engine::choir::Choir;
 use engine::globe::Globe;
 use engine::land::Land;
 use engine::song::Song;
 use engine::vector::Vector;
-use tools::measures::{Measures, medians};
+use tools::measures::{Measures, medians, quantile};
 use tools::picture::{Picture, draw};
 use tools::reference;
 
@@ -19,7 +18,7 @@ Usage:
   world measure <song file>              Measure the land of a song
   world show <song file>                 Print a song in words
   world test-song <file>                 Write the first test song to a file
-  world reference [number of songs]      Print the table of the reference test";
+  world reference [number of songs]      Print the tables of the reference test";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -125,24 +124,22 @@ fn write_test_song(file: &Path) -> Outcome {
 }
 
 fn reference_table(count: usize) -> Outcome {
-    let globe = Globe::new(Globe::LIVE_DIVISIONS);
-    let choir = Choir::reference();
-    let songs = reference::songs(count);
-    let results = tools::in_parallel(&songs, |song| {
-        let places = song.places();
-        [
-            Measures::of(&globe, &song.choir_alone(&globe, &choir), &[]),
-            Measures::of(&globe, &song.unanswered(&globe, &choir), &places),
-            Measures::of(&globe, &song.from_whole_notes(&globe, &choir), &places),
-        ]
-    });
+    let results = reference::results(count);
     print_header();
-    for (i, name) in ["choir alone", "unanswered", "unanswered, whole numbers"]
-        .into_iter()
-        .enumerate()
-    {
+    for (i, name) in reference::ROWS.into_iter().enumerate() {
         let version: Vec<Measures> = results.iter().map(|r| r[i]).collect();
         print_row(name, medians(&version));
+    }
+
+    println!("\nWrongness removed, when each part may move that many semitones:");
+    println!("{:26}{:>10}{:>10}", "", "median", "worst 10%");
+    let [random, harshest] = reference::wrongness(count, [8, 12, 16]);
+    for (name, columns) in [("random", random), ("harshest", harshest)] {
+        for (semitones, values) in [2, 3, 4].into_iter().zip(columns) {
+            let [middle, worst] = [0.5, 0.1].map(|share| 100.0 * quantile(values.clone(), share));
+            let name = format!("{name}, {semitones} semitones");
+            println!("{name:26}{middle:>9.1}%{worst:>9.1}%");
+        }
     }
     Ok(())
 }
